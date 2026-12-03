@@ -172,8 +172,12 @@ def _sleep_with_backoff(
     # exponential backoff with jitter (0.7x–1.3x)
     wait = min(max_delay_s, delay_s) * (0.7 + random.random() * 0.6)
     if _wait_crosses_deadline(wait):
-        log.error(
-            f"❌ Run deadline cuts Google API retries short while {context}: "
+        # A warning, not an error: the error that prompted the backoff is
+        # re-raised to the caller, which decides whether it is one. Logged
+        # at error here, error tracking filed every cut-short retry as an
+        # issue of its own beside the caller's.
+        log.warning(
+            f"⚠️ Run deadline cuts Google API retries short while {context}: "
             f"next backoff {wait:.1f}s would pass it (attempt {attempt})"
         )
         return False
