@@ -150,3 +150,21 @@ def test_retries_normally_inside_without_run_deadline(clock, as_http_error):
         with pytest.raises(RunDeadlineReached):
             execute_with_retry(lambda: "x", context="after cleanup", retry=retry)
     assert clock.sleeps == [10, 20]
+
+
+def test_cut_short_retry_logs_a_warning_not_an_error(clock, monkeypatch):
+    from mini_app_polis.google import _retry
+    from mini_app_polis.google._retry import RetryConfig, execute_with_retry
+
+    from .conftest import DummyLogger
+
+    logger = DummyLogger()
+    monkeypatch.setattr(_retry, "log", logger)
+    fn, _ = _always_failing(TimeoutError("read timed out"))
+    retry = RetryConfig(max_retries=5, base_delay_s=10, max_delay_s=60)
+
+    # The caller gets the real error and decides whether it is one.
+    with run_deadline(5), pytest.raises(TimeoutError):
+        execute_with_retry(fn, context="listing files", retry=retry)
+    cut = [lvl for lvl, msg in logger.records if "cuts Google API retries" in msg]
+    assert cut == ["warning"]
