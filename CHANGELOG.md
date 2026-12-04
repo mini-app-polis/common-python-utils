@@ -1,3 +1,10 @@
+# [9.16.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.15.1...v9.16.0) (2026-12-04)
+
+
+### Features
+
+* **music:** read file URLs as song paths, as in djay Pro set exports ([8aee939](https://github.com/mini-app-polis/common-python-utils/commit/8aee939723cd5c57fc311399a83d499d057bf5b2))
+
 ## [9.15.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.15.0...v9.15.1) (2026-12-04)
 
 
