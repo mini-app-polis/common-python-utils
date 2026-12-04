@@ -1,3 +1,10 @@
+# [9.15.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.14.5...v9.15.0) (2026-12-04)
+
+
+### Features
+
+* **music:** parse DJ song lists and grade title/artist matches ([0ed5977](https://github.com/mini-app-polis/common-python-utils/commit/0ed5977b882fe41654d30755050dad2e61669299))
+
 ## [9.14.5](https://github.com/mini-app-polis/common-python-utils/compare/v9.14.4...v9.14.5) (2026-12-03)
 
 
