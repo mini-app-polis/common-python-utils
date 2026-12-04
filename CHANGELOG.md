@@ -1,3 +1,10 @@
+## [9.15.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.15.0...v9.15.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **music:** validate playlist records with Pydantic models ([dae8e7a](https://github.com/mini-app-polis/common-python-utils/commit/dae8e7a8f6b5748bd0e259e51527042b281ecad0)), closes [#259](https://github.com/mini-app-polis/common-python-utils/issues/259)
+
 # [9.15.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.14.5...v9.15.0) (2026-12-04)
 
 
