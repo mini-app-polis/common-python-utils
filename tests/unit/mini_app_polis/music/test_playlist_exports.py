@@ -123,3 +123,31 @@ def test_a_duplicate_row_differing_only_in_case_is_an_exact_match() -> None:
     assert len(danger) == 2
     a, b = danger
     assert match_level((a.title, a.artist), (b.title, b.artist)).value == "exact"
+
+
+def test_djay_pro_set_csv_reads_every_play_with_its_file_path() -> None:
+    parsed = parse_playlist(_read("djay_set.csv"), filename="DJ_Set.csv")
+    assert parsed.format == "csv"
+    assert parsed.skipped == 0
+    assert parsed.unreadable == ()
+    assert [e.line for e in parsed.entries] == list(range(2, 18))
+    first = parsed.entries[0]
+    assert (first.title, first.artist, first.remix) == (
+        "Quit Your Job",
+        "Maia Wright",
+        "",
+    )
+    # The URL column, read as the local path it names.
+    assert (
+        first.path == "/Users/demo/Desktop/Demo/__DownloadsWCS/01 - Quit Your Job.mp3"
+    )
+    titled = {e.title: e for e in parsed.entries}
+    assert titled["Working For The Weekend (feat. bbno$)"].artist == "MAX, bbno$"
+    assert titled["Boyfriend"].path.endswith(
+        "Demo Dumb O'Clock Jams R&B:HipHop/01Boyfriend.mp3"
+    )
+    # A song played on both decks is two plays, never merged.
+    choreo = [e for e in parsed.entries if e.title == "JustMightChoreo"]
+    assert [e.line for e in choreo] == [13, 14]
+    assert choreo[0].path == choreo[1].path
+    assert choreo[0].artist == "Nadia Team"

@@ -18,7 +18,8 @@ unless the caller names one:
 - ``m3u``: any other ``.m3u``/``.m3u8``. ``#EXTINF:<length>,Artist - Title``
   when present, otherwise the file name of each path line.
 - ``csv``: a delimited export with a header row naming the title and artist
-  columns (VirtualDJ's starts with an Excel ``sep=,`` line, skipped).
+  columns (VirtualDJ's starts with an Excel ``sep=,`` line, skipped; djay
+  Pro's names the file in a ``URL`` column as a ``file://`` URL).
 - ``tsv``: rows copied from DJ software, tab-separated. With a header row the
   columns are found by name; without one the first two cells are read as
   title then artist, and the person importing can swap them.
@@ -27,6 +28,9 @@ unless the caller names one:
 Entries are never deduplicated: a list can hold the same song twice, and each
 is the DJ's own entry. Placeholder entries (VirtualDJ's ``---SILENCE---``)
 are counted in :attr:`ParsedPlaylist.skipped`, not returned as songs.
+
+A song's ``file://`` URL is read as the local path it names, so the same
+file is the same path whichever way the software wrote it.
 
 Pure: no I/O, no network.
 """
@@ -39,6 +43,7 @@ import io
 import re
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Literal, get_args
+from urllib.parse import unquote, urlsplit
 
 from pydantic import BaseModel, ConfigDict
 
@@ -53,10 +58,19 @@ PLAYLIST_FORMATS: tuple[str, ...] = get_args(PlaylistFormat)
 TITLE_HEADERS = ("title", "song", "song title", "track", "track title", "name")
 ARTIST_HEADERS = ("artist", "artists", "song artist", "performer")
 REMIX_HEADERS = ("remix", "mix", "version")
-PATH_HEADERS = ("location", "path", "file", "filepath", "file path", "filename")
+PATH_HEADERS = (
+    "location",
+    "path",
+    "file",
+    "filepath",
+    "file path",
+    "filename",
+    "url",
+)
 
 _DASH_SPLIT = re.compile(r"\s+[-–—]\s+")
 _BY_SPLIT = re.compile(r"\s+by\s+", re.IGNORECASE)
+_WINDOWS_DRIVE = re.compile(r"^/[A-Za-z]:[/\\]")
 _LEADING_NUMBER = re.compile(r"^\s*\d{1,3}\s*(?:[.)]\s+|\s+[-–—]\s+|\s+)")
 #: A numbered list's "1." or "1)" before a line of text.
 _LIST_NUMBER = re.compile(r"^\s*\d{1,3}[.)]\s+")
@@ -253,7 +267,7 @@ def _parse_m3u(text: str) -> ParsedPlaylist:
             continue
         if stripped.startswith("#"):
             continue
-        path = stripped
+        path = _local_path(stripped)
         if pending is not None:
             info_index, info = pending
             pending = None
@@ -355,7 +369,7 @@ def _parse_delimited(
         title = _cell(row, columns.get("title"))
         artist = _cell(row, columns.get("artist"))
         remix = _cell(row, columns.get("remix"))
-        path = _cell(row, columns.get("path"))
+        path = _local_path(_cell(row, columns.get("path")))
         raw = _raw_line(raw_lines, i)
         if _is_placeholder(title, artist):
             skipped += 1
@@ -425,8 +439,23 @@ def _next_path(lines: list[str], index: int) -> str:
         stripped = following.strip()
         if not stripped:
             continue
-        return "" if stripped.startswith("#") else stripped
+        return "" if stripped.startswith("#") else _local_path(stripped)
     return ""
+
+
+def _local_path(value: str) -> str:
+    """The local path a ``file://`` URL names, percent-escapes decoded;
+    anything else as written."""
+    value = value.strip()
+    if not value.lower().startswith("file:"):
+        return value
+    parts = urlsplit(value)
+    path = unquote(parts.path)
+    if parts.netloc and parts.netloc.lower() != "localhost":
+        return f"//{parts.netloc}{path}"
+    if _WINDOWS_DRIVE.match(path):
+        return path[1:]
+    return path
 
 
 def _none_dash(value: str) -> str:
