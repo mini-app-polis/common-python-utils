@@ -37,9 +37,10 @@ import csv
 import html
 import io
 import re
-from dataclasses import dataclass, field
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Literal, get_args
+
+from pydantic import BaseModel, ConfigDict
 
 from mini_app_polis.vdj.m3u.m3u import ParseFacade
 
@@ -65,8 +66,13 @@ _SEP_LINE = re.compile(r"^sep=(.)\s*$", re.IGNORECASE)
 _AUDIO_EXTENSIONS = (".mp3", ".m4a", ".wav", ".flac", ".aiff", ".aif", ".ogg", ".aac")
 
 
-@dataclass(frozen=True)
-class PlaylistEntry:
+class _Frozen(BaseModel):
+    """Immutable, and refuses fields it does not declare."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class PlaylistEntry(_Frozen):
     """One song read from the list.
 
     ``line`` is the 1-based line its main text starts on, and ``raw`` that
@@ -82,8 +88,7 @@ class PlaylistEntry:
     path: str = ""
 
 
-@dataclass(frozen=True)
-class UnreadableLine:
+class UnreadableLine(_Frozen):
     """A line that looked like a song but gave no title, and why."""
 
     line: int
@@ -91,8 +96,7 @@ class UnreadableLine:
     reason: str
 
 
-@dataclass(frozen=True)
-class ParsedPlaylist:
+class ParsedPlaylist(_Frozen):
     """What :func:`parse_playlist` read: the songs, in order, and the rest."""
 
     format: PlaylistFormat
@@ -100,8 +104,36 @@ class ParsedPlaylist:
     unreadable: tuple[UnreadableLine, ...] = ()
     skipped: int = 0
     """Placeholder entries left out (silence, dash-only rows)."""
-    notes: tuple[str, ...] = field(default_factory=tuple)
+    notes: tuple[str, ...] = ()
     """Remarks for the person importing, such as a guessed column order."""
+
+
+def _entry(
+    line: int, raw: str, title: str, artist: str, remix: str = "", path: str = ""
+) -> PlaylistEntry:
+    return PlaylistEntry(
+        line=line, raw=raw, title=title, artist=artist, remix=remix, path=path
+    )
+
+
+def _unread(line: int, text: str, reason: str) -> UnreadableLine:
+    return UnreadableLine(line=line, text=text, reason=reason)
+
+
+def _parsed(
+    format: PlaylistFormat,
+    entries: tuple[PlaylistEntry, ...] = (),
+    unreadable: tuple[UnreadableLine, ...] = (),
+    skipped: int = 0,
+    notes: tuple[str, ...] = (),
+) -> ParsedPlaylist:
+    return ParsedPlaylist(
+        format=format,
+        entries=entries,
+        unreadable=unreadable,
+        skipped=skipped,
+        notes=notes,
+    )
 
 
 def parse_playlist(
@@ -180,7 +212,7 @@ def _parse_vdj_m3u(text: str) -> ParsedPlaylist:
                 fallback = _from_filename(path)
                 if fallback is not None:
                     entries.append(
-                        PlaylistEntry(
+                        _entry(
                             line=index + 1,
                             raw=stripped,
                             title=fallback[0],
@@ -190,10 +222,10 @@ def _parse_vdj_m3u(text: str) -> ParsedPlaylist:
                         )
                     )
                     continue
-            unreadable.append(UnreadableLine(index + 1, stripped, "no title tag"))
+            unreadable.append(_unread(index + 1, stripped, "no title tag"))
             continue
         entries.append(
-            PlaylistEntry(
+            _entry(
                 line=index + 1,
                 raw=stripped,
                 title=title,
@@ -202,7 +234,7 @@ def _parse_vdj_m3u(text: str) -> ParsedPlaylist:
                 path=path,
             )
         )
-    return ParsedPlaylist("vdj_m3u", tuple(entries), tuple(unreadable), skipped)
+    return _parsed("vdj_m3u", tuple(entries), tuple(unreadable), skipped)
 
 
 def _parse_m3u(text: str) -> ParsedPlaylist:
@@ -232,40 +264,32 @@ def _parse_m3u(text: str) -> ParsedPlaylist:
                 if _is_placeholder(title, artist):
                     skipped += 1
                     continue
-                entries.append(
-                    PlaylistEntry(info_index + 1, info, title, artist, path=path)
-                )
+                entries.append(_entry(info_index + 1, info, title, artist, path=path))
                 continue
             if label and not _ONLY_DASHES.match(label):
                 if _is_placeholder(label, ""):
                     skipped += 1
                     continue
-                entries.append(
-                    PlaylistEntry(info_index + 1, info, label, "", path=path)
-                )
+                entries.append(_entry(info_index + 1, info, label, "", path=path))
                 continue
         fallback = _from_filename(path)
         if fallback is None:
-            unreadable.append(
-                UnreadableLine(index + 1, stripped, "no song name in path")
-            )
+            unreadable.append(_unread(index + 1, stripped, "no song name in path"))
             continue
         title, artist = fallback
         if _is_placeholder(title, artist):
             skipped += 1
             continue
-        entries.append(PlaylistEntry(index + 1, stripped, title, artist, path=path))
+        entries.append(_entry(index + 1, stripped, title, artist, path=path))
     if pending is not None:
         info_index, info = pending
         label = info.split(",", 1)[1].strip() if "," in info else ""
         pair = _split_artist_title(label) if label else None
         if pair is not None:
-            entries.append(PlaylistEntry(info_index + 1, info, pair[1], pair[0]))
+            entries.append(_entry(info_index + 1, info, pair[1], pair[0]))
         else:
-            unreadable.append(
-                UnreadableLine(info_index + 1, info, "no song after #EXTINF")
-            )
-    return ParsedPlaylist("m3u", tuple(entries), tuple(unreadable), skipped)
+            unreadable.append(_unread(info_index + 1, info, "no song after #EXTINF"))
+    return _parsed("m3u", tuple(entries), tuple(unreadable), skipped)
 
 
 def _parse_csv(text: str) -> ParsedPlaylist:
@@ -302,15 +326,15 @@ def _parse_delimited(
         (i for i, row in enumerate(rows) if any(c.strip() for c in row)), None
     )
     if header_index is None:
-        return ParsedPlaylist(fmt)
+        return _parsed(fmt)
     columns = _header_columns(rows[header_index])
     data_start = header_index + 1
     if columns is None:
         if fmt == "csv":
-            return ParsedPlaylist(
+            return _parsed(
                 fmt,
                 unreadable=tuple(
-                    UnreadableLine(
+                    _unread(
                         first_line + i,
                         _raw_line(raw_lines, i),
                         "no title and artist columns in the header row",
@@ -337,14 +361,14 @@ def _parse_delimited(
             skipped += 1
             continue
         if not title:
-            unreadable.append(UnreadableLine(first_line + i, raw, "no title"))
+            unreadable.append(_unread(first_line + i, raw, "no title"))
             continue
         entries.append(
-            PlaylistEntry(
+            _entry(
                 first_line + i, raw, title, _none_dash(artist), _none_dash(remix), path
             )
         )
-    return ParsedPlaylist(fmt, tuple(entries), tuple(unreadable), skipped, tuple(notes))
+    return _parsed(fmt, tuple(entries), tuple(unreadable), skipped, tuple(notes))
 
 
 def _parse_text(text: str) -> ParsedPlaylist:
@@ -367,7 +391,7 @@ def _parse_text(text: str) -> ParsedPlaylist:
                 skipped += 1
                 continue
             unreadable.append(
-                UnreadableLine(
+                _unread(
                     index + 1,
                     stripped,
                     'expected "Artist - Title" or "Title by Artist"',
@@ -378,8 +402,8 @@ def _parse_text(text: str) -> ParsedPlaylist:
         if _is_placeholder(title, artist):
             skipped += 1
             continue
-        entries.append(PlaylistEntry(index + 1, stripped, title, artist))
-    return ParsedPlaylist("text", tuple(entries), tuple(unreadable), skipped)
+        entries.append(_entry(index + 1, stripped, title, artist))
+    return _parsed("text", tuple(entries), tuple(unreadable), skipped)
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────
