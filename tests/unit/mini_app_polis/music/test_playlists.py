@@ -248,3 +248,30 @@ def test_a_few_hundred_songs_parse_quickly() -> None:
     parsed = parse_playlist(text)
     assert len(parsed.entries) == 500
     assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize(
+    ("cell", "path"),
+    [
+        (
+            "file:///Users/dj/Music/My%20Song%20(Edit).mp3",
+            "/Users/dj/Music/My Song (Edit).mp3",
+        ),
+        ("file://localhost/Users/dj/a%26b.mp3", "/Users/dj/a&b.mp3"),
+        ("file:///C:/Music/Song%20One.mp3", "C:/Music/Song One.mp3"),
+        ("file://nas/share/Song.mp3", "//nas/share/Song.mp3"),
+        ("C:\\Music\\Song.mp3", "C:\\Music\\Song.mp3"),
+        ("https://example.com/Song%20One.mp3", "https://example.com/Song%20One.mp3"),
+    ],
+)
+def test_a_url_column_is_read_as_the_local_path(cell: str, path: str) -> None:
+    text = f'"Title","Artist","URL"\n"Song","Band","{cell}"\n'
+    (entry,) = parse_playlist(text, filename="set.csv").entries
+    assert entry.path == path
+
+
+def test_m3u_file_urls_are_read_as_local_paths() -> None:
+    text = "#EXTM3U\nfile:///Users/dj/Music/Band%20-%20Song%20One.mp3\n"
+    (entry,) = parse_playlist(text, filename="set.m3u").entries
+    assert (entry.title, entry.artist) == ("Song One", "Band")
+    assert entry.path == "/Users/dj/Music/Band - Song One.mp3"
