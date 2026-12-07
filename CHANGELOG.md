@@ -1,3 +1,11 @@
+## [9.16.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.16.0...v9.16.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump the minor-and-patch group with 4 updates ([996718d](https://github.com/mini-app-polis/common-python-utils/commit/996718dab8497d2b04b983867a24e1795f564c22))
+* **deps:** patch vulnerable dependencies (filelock) ([6a29220](https://github.com/mini-app-polis/common-python-utils/commit/6a29220a8e66434a0f9e360090248bf164523de1))
+
 # [9.16.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.15.1...v9.16.0) (2026-12-04)
 
 
