@@ -1,3 +1,10 @@
+# [9.17.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.16.1...v9.17.0) (2026-12-08)
+
+
+### Features
+
+* **music:** read unlabelled song lines as title, then artist ([aedb98f](https://github.com/mini-app-polis/common-python-utils/commit/aedb98f8aa3d9a3001ba9ffaeed9677b8bdcb5f9))
+
 ## [9.16.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.16.0...v9.16.1) (2026-12-07)
 
 
