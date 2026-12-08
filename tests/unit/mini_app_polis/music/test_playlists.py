@@ -194,9 +194,10 @@ def test_m3u_by_file_name_only() -> None:
 def test_plain_text_lines() -> None:
     text = (
         "# my plan\n"
-        "1. Juno Park - Neon Harbor\n"
+        "1. Neon Harbor - Juno Park\n"
         "Danger by Blake Hart\n"
-        "Kit Marlowe – Stand By Me\n"
+        "Stand By Me – Kit Marlowe\n"
+        "Torn - Radio Edit - Juno Park\n"
         "just some words\n"
         "---SILENCE---\n"
         "\n"
@@ -207,9 +208,17 @@ def test_plain_text_lines() -> None:
         ("Neon Harbor", "Juno Park"),
         ("Danger", "Blake Hart"),
         ("Stand By Me", "Kit Marlowe"),
+        ("Torn - Radio Edit", "Juno Park"),
     ]
     assert parsed.skipped == 1
-    assert parsed.unreadable[0].line == 5
+    assert parsed.unreadable[0].line == 6
+    assert parsed.notes == ('Read each "X - Y" line as title, then artist.',)
+
+
+def test_text_labelled_by_the_word_by_needs_no_note() -> None:
+    parsed = parse_playlist("Danger by Blake Hart\n")
+    assert [(e.title, e.artist) for e in parsed.entries] == [("Danger", "Blake Hart")]
+    assert parsed.notes == ()
 
 
 def test_text_with_dash_placeholder() -> None:
@@ -218,7 +227,7 @@ def test_text_with_dash_placeholder() -> None:
 
 
 def test_byte_order_mark_and_windows_line_endings() -> None:
-    parsed = parse_playlist("﻿Juno Park - Neon Harbor\r\nBlake Hart - Danger\r\n")
+    parsed = parse_playlist("﻿Neon Harbor - Juno Park\r\nDanger - Blake Hart\r\n")
     assert [e.title for e in parsed.entries] == ["Neon Harbor", "Danger"]
 
 
