@@ -23,7 +23,12 @@ unless the caller names one:
 - ``tsv``: rows copied from DJ software, tab-separated. With a header row the
   columns are found by name; without one the first two cells are read as
   title then artist, and the person importing can swap them.
-- ``text``: one song per line, ``Artist - Title`` or ``Title by Artist``.
+- ``text``: one song per line, ``Title - Artist`` or ``Title by Artist``.
+  Nothing in the line labels the two, so a note says how they were read and
+  the person importing can swap them.
+
+``#EXTINF`` labels and file names are ``Artist - Title``, as DJ software and
+music stores write them.
 
 Entries are never deduplicated: a list can hold the same song twice, and each
 is the DJ's own entry. Placeholder entries (VirtualDJ's ``---SILENCE---``)
@@ -389,17 +394,19 @@ def _parse_text(text: str) -> ParsedPlaylist:
     entries: list[PlaylistEntry] = []
     unreadable: list[UnreadableLine] = []
     skipped = 0
+    dashed = False
     for index, line in enumerate(text.splitlines()):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
         body = _LIST_NUMBER.sub("", stripped, count=1)
-        pair = _split_artist_title(body)
+        pair = _split_title_artist(body)
+        from_dash = pair is not None
         if pair is None:
             by = _BY_SPLIT.split(body)
             if len(by) >= 2 and by[0].strip() and by[-1].strip():
                 title = " by ".join(part.strip() for part in by[:-1])
-                pair = (by[-1].strip(), title)
+                pair = (title, by[-1].strip())
         if pair is None:
             if _is_placeholder(stripped, ""):
                 skipped += 1
@@ -408,16 +415,18 @@ def _parse_text(text: str) -> ParsedPlaylist:
                 _unread(
                     index + 1,
                     stripped,
-                    'expected "Artist - Title" or "Title by Artist"',
+                    'expected "Title - Artist" or "Title by Artist"',
                 )
             )
             continue
-        artist, title = pair
+        title, artist = pair
         if _is_placeholder(title, artist):
             skipped += 1
             continue
+        dashed = dashed or from_dash
         entries.append(_entry(index + 1, stripped, title, artist))
-    return _parsed("text", tuple(entries), tuple(unreadable), skipped)
+    notes = ('Read each "X - Y" line as title, then artist.',) if dashed else ()
+    return _parsed("text", tuple(entries), tuple(unreadable), skipped, notes)
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────
@@ -477,6 +486,16 @@ def _split_artist_title(label: str) -> tuple[str, str] | None:
     if len(parts) == 2 and parts[0].strip() and parts[1].strip():
         return parts[0].strip(), parts[1].strip()
     return None
+
+
+def _split_title_artist(label: str) -> tuple[str, str] | None:
+    """``Title - Artist`` split at the last spaced dash: (title, artist). A
+    title may have one of its own (``Torn - Radio Edit - Juno Park``)."""
+    label = label.strip()
+    dashes = list(_DASH_SPLIT.finditer(label))
+    if not dashes:
+        return None
+    return label[: dashes[-1].start()], label[dashes[-1].end() :]
 
 
 def _from_filename(path: str) -> tuple[str, str] | None:
