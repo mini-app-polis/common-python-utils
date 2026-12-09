@@ -492,7 +492,7 @@ def test_the_apis_own_404_is_not_unavailable() -> None:
     assert not isinstance(err, ApiUnavailable)
 
 
-@pytest.mark.parametrize("status", [502, 503, 504])
+@pytest.mark.parametrize("status", [502, 503, 504, 520, 521, 522, 523, 524])
 def test_gateway_errors_are_unavailable(status: int) -> None:
     assert isinstance(_get_answering(status, "bad gateway"), ApiUnavailable)
 
@@ -559,7 +559,7 @@ def _get_with(responses: list[Any], **client_kwargs: Any) -> tuple[Any, MagicMoc
     return out, mock_http_client
 
 
-@pytest.mark.parametrize("status", [429, 502, 503, 504])
+@pytest.mark.parametrize("status", [429, 502, 503, 504, 520, 522, 524])
 def test_a_get_is_retried_after_a_gateway_error_or_429(
     status: int, sleeps: list[float]
 ) -> None:

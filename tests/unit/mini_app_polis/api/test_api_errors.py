@@ -88,3 +88,16 @@ def test_the_apis_json_429_is_not_the_edge() -> None:
 
 def test_an_html_page_with_another_status_is_not_the_edge_rate_limit() -> None:
     assert not is_edge_rate_limited(403, CLOUDFLARE_502)
+
+
+def test_a_cloudflare_520_is_unavailable() -> None:
+    """Seen 2026-12-09: the API logged 200 for every page of a library read
+    while the cog got a 520 for one of them — lost between the edges."""
+    body = (
+        "<!DOCTYPE html><html><head><title>kaianolevine.com | 520: Web server "
+        "is returning an unknown error</title></head><body>Cloudflare Ray ID: "
+        "<strong>a6744210383cf989</strong></body></html>"
+    )
+    err = error_for(520, body, "/v1/catalog/library/files")
+    assert isinstance(err, ApiUnavailable)
+    assert err.status_code == 520
