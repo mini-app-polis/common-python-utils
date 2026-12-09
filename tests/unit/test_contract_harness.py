@@ -22,6 +22,8 @@ from contract.conftest import (
 from contract.harness import (
     MACHINE_NAME,
     NOT_EXERCISED,
+    READY_PATH,
+    READY_PROBE_TIMEOUT_SECONDS,
     ContractConfig,
     ContractConfigError,
     Ledger,
@@ -29,6 +31,7 @@ from contract.harness import (
     load_config,
     not_deployed,
     preflight,
+    wait_until_ready,
 )
 
 from mini_app_polis.api import KaianoApiClient, KaianoApiError
@@ -364,3 +367,104 @@ def test_a_failing_version_call_never_stops_the_result(
 def test_the_message_says_what_started_the_run(event: str, words: str) -> None:
     message = result_message("h", "4cc4f8a", Counter(passed=1), started_by(event))
     assert f"at 4cc4f8a ({words}):" in message
+
+
+# ── Readiness: waiting out a sleeping development API ─────────────────────
+
+
+class _Probe:
+    """Answers each readiness probe from ``answers`` in turn (a status code,
+    or an exception to raise), and a clock that only moves on sleep."""
+
+    def __init__(self, answers: list[int | Exception]) -> None:
+        self.answers = list(answers)
+        self.urls: list[str] = []
+        self.timeouts: list[float] = []
+        self.sleeps: list[float] = []
+        self.now = 0.0
+
+    def get(self, url: str, *, timeout: float) -> httpx.Response:
+        self.urls.append(url)
+        self.timeouts.append(timeout)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return httpx.Response(answer, request=httpx.Request("GET", url))
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def clock(self) -> float:
+        return self.now
+
+
+def _wait(probe: _Probe, **kwargs: Any) -> int:
+    return wait_until_ready(
+        ContractConfig(api_url=DEV_URL, api_key=DEV_KEY),
+        get=probe.get,
+        sleep=probe.sleep,
+        clock=probe.clock,
+        **kwargs,
+    )
+
+
+def test_an_awake_api_is_ready_on_the_first_probe() -> None:
+    probe = _Probe([200])
+
+    assert _wait(probe) == 1
+    assert probe.sleeps == []
+    # The probe reads from the database, so a 200 means it is up too.
+    assert probe.urls == [f"{DEV_URL}{READY_PATH}"]
+    assert probe.timeouts == [READY_PROBE_TIMEOUT_SECONDS]
+
+
+def test_a_waking_api_is_probed_until_it_answers() -> None:
+    probe = _Probe(
+        [
+            httpx.ConnectError("connection refused"),
+            502,
+            httpx.ReadTimeout("timed out"),
+            500,
+            503,
+            200,
+        ]
+    )
+
+    assert _wait(probe) == 6
+    assert probe.sleeps == [1.0, 2.0, 4.0, 8.0, 15.0]
+
+
+@pytest.mark.parametrize("status", [401, 404, 422])
+def test_an_answer_below_500_means_the_api_is_up(status: int) -> None:
+    """The suite, not the wait, judges an API that answers wrongly."""
+    probe = _Probe([502, status])
+
+    assert _wait(probe) == 2
+
+
+def test_an_api_that_never_wakes_stops_the_suite_with_why() -> None:
+    probe = _Probe([502] * 100)
+
+    with pytest.raises(ContractConfigError) as excinfo:
+        _wait(probe, deadline_seconds=10.0)
+
+    # 1 + 2 + 4, then only the 3 left before the deadline.
+    assert probe.sleeps == [1.0, 2.0, 4.0, 3.0]
+    message = str(excinfo.value)
+    assert "dev-api.kaianolevine.com was not ready after 10s" in message
+    assert "5 attempts; last: HTTP 502" in message
+
+
+def test_the_last_failure_is_named_when_the_connection_never_opens() -> None:
+    probe = _Probe([httpx.ConnectError("connection refused")] * 100)
+
+    with pytest.raises(ContractConfigError, match="ConnectError: connection refused"):
+        _wait(probe, deadline_seconds=1.0)
+
+
+def test_an_error_that_is_not_the_network_is_not_swallowed() -> None:
+    probe = _Probe([ValueError("a bug")])
+
+    with pytest.raises(ValueError, match="a bug"):
+        _wait(probe)

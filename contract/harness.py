@@ -27,7 +27,8 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -284,6 +285,62 @@ def preflight(client: KaianoApiClient) -> dict[str, Any]:
             f"(principal: {principal!r}). Refusing to write as another caller."
         )
     return body
+
+
+#: Where readiness is read: public, and answered from the database, so a 200
+#: means both the API and its database are up.
+READY_PATH = "/v1/evaluations?limit=1"
+#: How long the suite waits for a development API that is waking from
+#: Railway's sleep. Covers the API's boot, its database's boot, and a restart
+#: if the API's boot gave up on the database first.
+READY_DEADLINE_SECONDS = 180.0
+#: The wait after the first unready answer; it doubles up to the maximum.
+READY_FIRST_DELAY_SECONDS = 1.0
+READY_MAX_DELAY_SECONDS = 15.0
+#: One probe's own limit.
+READY_PROBE_TIMEOUT_SECONDS = 30.0
+
+
+def wait_until_ready(
+    config: ContractConfig,
+    *,
+    get: Callable[..., httpx.Response] = httpx.get,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    deadline_seconds: float = READY_DEADLINE_SECONDS,
+) -> int:
+    """Wait until the API answers ``READY_PATH`` with 200; return the attempts.
+
+    A development API and its database sleep when idle, and the first
+    requests after a wake can fail while they boot: a 5xx (Railway's 502
+    among them) or a connection that fails outright. Those are retried with
+    a doubling wait. Any other answer means the API is up, and the suite
+    goes on to judge it. Raises ContractConfigError once
+    ``deadline_seconds`` pass without a 200.
+    """
+    give_up_at = clock() + deadline_seconds
+    delay = READY_FIRST_DELAY_SECONDS
+    attempt = 1
+    while True:
+        try:
+            response = get(
+                f"{config.api_url}{READY_PATH}", timeout=READY_PROBE_TIMEOUT_SECONDS
+            )
+        except httpx.TransportError as exc:
+            last = f"{type(exc).__name__}: {exc}"
+        else:
+            if response.status_code < 500:
+                return attempt
+            last = f"HTTP {response.status_code}"
+        remaining = give_up_at - clock()
+        if remaining <= 0:
+            raise ContractConfigError(
+                f"{config.host} was not ready after {deadline_seconds:.0f}s "
+                f"({attempt} attempts; last: {last}) at {READY_PATH}."
+            )
+        sleep(min(delay, remaining))
+        delay = min(delay * 2, READY_MAX_DELAY_SECONDS)
+        attempt += 1
 
 
 _PATH_PARAMETER = re.compile(r"\{[^}]*\}")
