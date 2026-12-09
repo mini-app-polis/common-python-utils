@@ -6,7 +6,12 @@ import re
 
 #: Status codes a proxy in front of the API answers with while nothing
 #: behind it is serving: a deploy swap, a crash-restart, an edge incident.
-_UNAVAILABLE_STATUSES = frozenset({502, 503, 504})
+#: 520-524 are Cloudflare's own: the hop from its edge to the origin failed
+#: (520 an empty or reset response, 521 refused, 522 connect timeout, 523
+#: unreachable, 524 read timeout). A 520 can arrive for a request the API
+#: answered 200 — the answer was lost on the way back — so it is no verdict
+#: from the API and a GET is safe to send again.
+_UNAVAILABLE_STATUSES = frozenset({502, 503, 504, 520, 521, 522, 523, 524})
 
 
 class KaianoApiError(Exception):
@@ -23,7 +28,7 @@ class ApiUnavailable(KaianoApiError):
     """The API could not be reached; the request never got an answer from it.
 
     Raised when every connection attempt failed, when a proxy answers 502,
-    503 or 504, and when Railway's edge answers for a domain with no running
+    503 or 504 (or Cloudflare one of its 520-524), and when Railway's edge answers for a domain with no running
     deployment behind it. That last one is a 404 — "Application not found" —
     and indistinguishable by status alone from a route the API does not have,
     which is a bug and should stay loud. The body tells them apart: the API's
