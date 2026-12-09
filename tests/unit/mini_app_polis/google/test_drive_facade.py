@@ -1217,6 +1217,56 @@ def test_resolve_versioned_filename_escapes_quotes_in_the_query():
     assert "name contains 'Rock\\'n Roll_v'" in lst.call_args.kwargs["q"]
 
 
+def _list_query(call, monkeypatch):
+    """Run one facade call against a mock Drive and return the query it sent."""
+    from mini_app_polis.google import drive as drive_mod
+
+    monkeypatch.setattr(drive_mod, "FOLDER_CACHE", {})
+    svc = _mock_service()
+    files = svc.files.return_value
+    files.list.return_value.execute.return_value = {"files": []}
+    files.create.return_value.execute.return_value = {"id": "new"}
+    call(drive_mod.DriveFacade(svc))
+    return files.list.call_args_list[0].kwargs["q"]
+
+
+# A trailing backslash would escape the closing quote if only quotes were
+# escaped, leaving the literal open and the rest of the query inside it.
+@pytest.mark.parametrize(
+    ("call", "expected"),
+    [
+        (
+            lambda d: d.find_file_in_folder("p", name="AC\\DC\\"),
+            "name = 'AC\\\\DC\\\\' and 'p' in parents and trashed = false",
+        ),
+        (
+            lambda d: d.find_file_in_folder("p", name="x", mime_type="audio/x\\'y"),
+            "and mimeType = 'audio/x\\\\\\'y'",
+        ),
+        (
+            lambda d: d.list_files("p", mime_type="audio/x\\'y"),
+            "and mimeType = 'audio/x\\\\\\'y'",
+        ),
+        (
+            lambda d: d.list_files("p", name_contains="AC\\DC\\"),
+            "and name contains 'AC\\\\DC\\\\'",
+        ),
+        (
+            lambda d: d.ensure_folder("p", "Mix\\"),
+            "'p' in parents and name = 'Mix\\\\' ",
+        ),
+        (
+            lambda d: d.resolve_versioned_filename(
+                parent_folder_id="p", desired_filename="AC\\DC_v1.mp3"
+            ),
+            "and name contains 'AC\\\\DC_v'",
+        ),
+    ],
+)
+def test_every_query_escapes_backslashes_as_well_as_quotes(call, expected, monkeypatch):
+    assert expected in _list_query(call, monkeypatch)
+
+
 def test_resolve_versioned_filename_requires_a_version_suffix():
     drive, lst = _versioned_drive([])
 
