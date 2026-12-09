@@ -1,3 +1,10 @@
+## [9.17.2](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.1...v9.17.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **contract:** wait for a waking development API before the suite runs ([c541073](https://github.com/mini-app-polis/common-python-utils/commit/c5410732b13ac3d0c50092924af9fe0a6cdfea4d))
+
 ## [9.17.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.0...v9.17.1) (2026-12-09)
 
 
