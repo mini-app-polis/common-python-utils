@@ -165,10 +165,10 @@ class DriveFacade:
     ) -> str | None:
         """Find a non-trashed file by exact name in a folder. Return file id or None."""
 
-        safe_name = name.replace("'", "\\'")
+        safe_name = _escape_query_value(name)
         q = f"name = '{safe_name}' and '{_drive_id(parent_folder_id)}' in parents and trashed = false"
         if mime_type:
-            safe_mime = mime_type.replace("'", "\\'")
+            safe_mime = _escape_query_value(mime_type)
             q += f" and mimeType = '{safe_mime}'"
 
         resp = execute_with_retry(
@@ -397,9 +397,9 @@ class DriveFacade:
         if not include_folders:
             query += " and mimeType != 'application/vnd.google-apps.folder'"
         if mime_type:
-            query += f" and mimeType = '{mime_type}'"
+            query += f" and mimeType = '{_escape_query_value(mime_type)}'"
         if name_contains:
-            safe_name_contains = name_contains.replace("'", "\\'")
+            safe_name_contains = _escape_query_value(name_contains)
             query += f" and name contains '{safe_name_contains}'"
         query += f" and trashed = {str(trashed).lower()}"
 
@@ -443,7 +443,7 @@ class DriveFacade:
         if cache_key in FOLDER_CACHE:
             return FOLDER_CACHE[cache_key]
 
-        safe_name = name.replace("'", "\\'")
+        safe_name = _escape_query_value(name)
         query = (
             f"'{_drive_id(parent_id)}' in parents and name = '{safe_name}' "
             "and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
@@ -979,7 +979,7 @@ class DriveFacade:
         ext_lc = ext.lower()
 
         # Fetch existing files with same prefix in the destination folder.
-        safe_root = (base_root + "_v").replace("'", "\\'")
+        safe_root = _escape_query_value(base_root + "_v")
         q = (
             f"'{_drive_id(parent_folder_id)}' in parents and trashed=false "
             f"and name contains '{safe_root}'"
