@@ -1,3 +1,10 @@
+## [9.17.3](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.2...v9.17.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **google:** escape backslashes in every Drive search, not only quotes ([684f498](https://github.com/mini-app-polis/common-python-utils/commit/684f498a629884fde9c63e922cfcf964d7cd77c7))
+
 ## [9.17.2](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.1...v9.17.2) (2026-12-09)
 
 
