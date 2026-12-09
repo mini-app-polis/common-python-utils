@@ -1,3 +1,10 @@
+## [9.17.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.0...v9.17.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **api:** retry GETs on Cloudflare 520-524 origin errors ([545eb14](https://github.com/mini-app-polis/common-python-utils/commit/545eb14610f77b638b61997801d851775313d039))
+
 # [9.17.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.16.1...v9.17.0) (2026-12-08)
 
 
