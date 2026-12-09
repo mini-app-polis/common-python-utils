@@ -67,6 +67,7 @@ from .harness import (
     load_config,
     not_deployed,
     preflight,
+    wait_until_ready,
 )
 
 #: Every fixture is named with this, so anything the suite wrote is findable.
@@ -78,10 +79,17 @@ FIXTURE_DATE = dt.date(2000, 1, 1)
 
 @pytest.fixture(scope="module")
 def config() -> ContractConfig:
+    """The run's configuration, once the API is awake and answering.
+
+    Every other fixture and test depends on this one, so nothing calls a
+    development API that is still waking from its sleep.
+    """
     try:
-        return load_config()
+        config = load_config()
+        wait_until_ready(config)
     except ContractConfigError as exc:
         pytest.exit(str(exc), returncode=2)
+    return config
 
 
 @pytest.fixture(scope="module")
