@@ -73,5 +73,18 @@ jobs:
           artifact-name: ${{ needs.pipeline.outputs.artifact-name }}
           artifact-digest: ${{ needs.pipeline.outputs.artifact-digest }}
           version: ${{ needs.pipeline.outputs.version }}
-          app-client-id: ${{ secrets.PROMOTE_APP_CLIENT_ID }}
-          app-private-key: ${{ secrets.PROMOTE_APP_PRIVATE_KEY }}
+
+  # The fleet re-locks onto the release once PyPI serves it, in this run: a
+  # bump pull request into each consumer's dev (mini-app-polis/.github,
+  # commons-update). A failed rollout is re-run from here.
+  commons-update:
+    needs: [pipeline, publish]
+    permissions:
+      contents: read
+    uses: mini-app-polis/.github/.github/workflows/commons-update.yml@v3
+    with:
+      package: miniapppolis-common-utils
+      version: ${{ needs.pipeline.outputs.version }}
+    # The promote App's credentials, org secrets: the bump pull requests
+    # are opened as the App so they get the CI automerge waits for.
+    secrets: inherit
