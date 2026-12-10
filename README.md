@@ -211,10 +211,11 @@ it waits for the API to be awake: the development API and its database sleep
 when idle, so it polls the public, database-backed `GET /v1/evaluations`
 through the 5xx answers and failed connections of a wake, with a doubling
 wait, until it answers (`wait_until_ready` in `contract/harness.py`, up to 3
-minutes). It runs from
-`.github/workflows/contract.yml` on the promotion pull request to `main`, where
-it gates the release, and when the API's dev deploy dispatches
-`dev-api-deployed`.
+minutes). It runs as
+the canonical pipeline's `contract` stage, from `.github/workflows/ci.yml`, on
+every push to `dev` and `main` and every pull request, so nothing is released
+unless it passed. `.github/workflows/contract.yml` runs it again when
+api-kaianolevine-com's development API is deployed (`dev-api-deployed`).
 Locally:
 
 ```bash

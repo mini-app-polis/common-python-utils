@@ -13,6 +13,9 @@ traits:
   # defines the logger primitive, it cannot consume itself (CD-009).
 
 exemptions:
+  - rule: CD-042
+    paths: [.github/workflows/contract.yml]
+    reason: "contract.yml runs on repository_dispatch (dev-api-deployed) because its trigger is the other side of the contract: api-kaianolevine-com sends it once its development API is deployed, so dev's suite meets the API that is actually live. No commit to this repository starts that run, so it cannot be a ci.yml job after the pipeline; a change here already runs the same suite as the pipeline's contract stage."
   - rule: PY-011
     reason: "Intentional split package identity: the distribution is miniapppolis-common-utils on PyPI, the import package is mini_app_polis. The split is documented at both entry points per DOC-009, which is the condition PY-011's split-identity carve-out names. Renaming the import package would break every consumer and buy nothing, so it is deferred indefinitely."
 
