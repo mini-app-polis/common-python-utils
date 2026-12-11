@@ -1,3 +1,10 @@
+## [9.17.4](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.3...v9.17.4) (2026-12-11)
+
+
+### Bug Fixes
+
+* **release:** publish through the production trusted publisher ([60d6120](https://github.com/mini-app-polis/common-python-utils/commit/60d61205d318d5666bb3f2bf0f2c2625316f15bb))
+
 ## [9.17.3](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.2...v9.17.3) (2026-12-09)
 
 
