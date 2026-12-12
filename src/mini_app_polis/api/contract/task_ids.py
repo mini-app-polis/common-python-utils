@@ -4,7 +4,7 @@ A task's id leads its name (``DTP-00012 · title``). Three shapes are ids:
 
 - a minted id, ``<PREFIX>-<number>``: a category prefix (capital letters and
   digits, starting with a letter, any length) and a number. New ids carry a
-  five-digit number (``DTP-00012``); older ones are unpadded (``MINI-1112``,
+  five-digit number (``DTP-00012``); older ones are unpadded (``ROT-41``,
   ``VN-3``) and stay valid as they are.
 - a child id, ``<parent id>-<two digits>``: a task filed under a compound
   task is numbered under its parent (``DTP-00012-01``, ``VN-3-01``).
