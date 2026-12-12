@@ -18,7 +18,7 @@ its time of day, refining or agent dispatch, whatever the clock says; every
 switch and spending cap still applies.
 
 Every request is recorded (:class:`TaskRequestRecord`), because the task's
-id no longer names its source. The task manager reports the id it minted
+id names its category, not its source. The task manager reports the id it minted
 for a request (:class:`TaskRequestMinted`), and the owner reads the record
 back by task id or external id.
 """
@@ -249,7 +249,7 @@ class TaskRequestMintedResult(BaseModel):
 class TaskRequestRecord(BaseModel):
     """One ``POST /v1/tasks`` request, as the API recorded it.
 
-    Kept because a task's id no longer says where it came from: this does.
+    Kept because a task's id names its category, not where it came from: this does.
     ``draft`` is the request body exactly as it was sent. ``task_id`` and
     ``task_gid`` stay empty until the task manager reports the task made.
     """
