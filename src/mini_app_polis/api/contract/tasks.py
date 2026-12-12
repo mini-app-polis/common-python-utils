@@ -16,14 +16,21 @@ same key: a comment, and optionally a move to another column.
 (``POST /v1/tasks/sweeps``). A flag makes that sweep count as the one for
 its time of day, refining or agent dispatch, whatever the clock says; every
 switch and spending cap still applies.
+
+Every request is recorded (:class:`TaskRequestRecord`), because the task's
+id no longer names its source. The task manager reports the id it minted
+for a request (:class:`TaskRequestMinted`), and the owner reads the record
+back by task id or external id.
 """
 
 from __future__ import annotations
 
-from datetime import date
-from typing import Literal
+from datetime import date, datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .task_ids import is_minted_id
 
 #: Where a task comes from. Each source owns one id prefix on the board, or
 #: brings its own id; the task manager holds which is which.
@@ -38,12 +45,17 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 #: ``manual.<key>``, a key the session chooses so a retry files nothing new,
 #: and the task manager mints its id like any other. Who works it goes in
 #: the draft's labels (``cowork``, ``person``), as for every source.
+#:
+#: ``discord`` is a task the owner typed with ``/task`` in his Discord
+#: server: its key is ``discord.<interaction id>``, so a retried command
+#: files nothing new. The text goes in as typed, for refining to structure.
 TaskSource = Literal[
     "voicenote",
     "github-issue",
     "secret-rotation",
     "infra-apply",
     "manual",
+    "discord",
 ]
 
 #: A task's size, as the board's template writes it.
@@ -145,10 +157,22 @@ class TaskCreateRequest(BaseModel):
             "repo#n). Refused for a source whose ids the task manager mints."
         ),
     )
+    parent_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description=(
+            "The board id of the compound task to file this one under "
+            "(DTP-00012). The task manager makes it that task's subtask, "
+            "numbered under it (DTP-00012-01)."
+        ),
+    )
     draft: TaskDraft
 
     @model_validator(mode="after")
     def _id_and_key_match_source(self) -> TaskCreateRequest:
+        if self.parent_id is not None and not is_minted_id(self.parent_id):
+            raise ValueError("parent_id must be a board task id, such as DTP-00012")
         if not self.external_id.startswith(f"{self.source}."):
             raise ValueError(f"external_id must start with {self.source}.")
         if self.source in GIVEN_ID_SOURCES:
@@ -200,6 +224,45 @@ class TaskCreateAccepted(BaseModel):
     )
     source: str = Field(..., description="The source the task came from.")
     external_id: str = Field(..., description="The source's key for the work.")
+
+
+class TaskRequestMinted(BaseModel):
+    """The task manager's word that a request's task exists, and its id.
+
+    Sent after the task is created, and again when a retried request finds
+    the task already made, so it is safe to send twice.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    external_id: str = Field(..., min_length=1, max_length=256)
+    task_id: str = Field(..., min_length=1, max_length=120)
+    task_gid: str = Field(..., min_length=1, max_length=64)
+
+
+class TaskRequestMintedResult(BaseModel):
+    """How many recorded requests the minted id was written to."""
+
+    updated: int = Field(..., ge=0, description="Requests now carrying the id.")
+
+
+class TaskRequestRecord(BaseModel):
+    """One ``POST /v1/tasks`` request, as the API recorded it.
+
+    Kept because a task's id no longer says where it came from: this does.
+    ``draft`` is the request body exactly as it was sent. ``task_id`` and
+    ``task_gid`` stay empty until the task manager reports the task made.
+    """
+
+    id: int
+    source: str
+    external_id: str
+    principal: str = Field(..., description="Who asked: the caller's subject.")
+    received_at: datetime
+    draft: dict[str, Any] = Field(..., description="The request as sent.")
+    task_id: str | None = None
+    task_gid: str | None = None
+    minted_at: datetime | None = None
 
 
 class TaskSweepRequest(BaseModel):

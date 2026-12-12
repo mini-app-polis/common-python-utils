@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from mini_app_polis.api.contract import TaskCreateRequest, TaskDraft
+from mini_app_polis.api.contract import (
+    GIVEN_ID_SOURCES,
+    TaskCreateRequest,
+    TaskDraft,
+    TaskRequestMinted,
+    TaskRequestRecord,
+)
 
 
 def _request(**overrides) -> dict:
@@ -48,8 +54,69 @@ def test_the_external_id_carries_its_source() -> None:
 def test_an_unknown_source_is_refused() -> None:
     with pytest.raises(ValidationError):
         TaskCreateRequest.model_validate(
-            _request(source="discord", external_id="discord.1")
+            _request(source="carrier-pigeon", external_id="carrier-pigeon.1")
         )
+
+
+def test_a_discord_command_is_a_minted_source() -> None:
+    request = TaskCreateRequest.model_validate(
+        _request(
+            source="discord",
+            external_id="discord.1234567890",
+            draft={"title": "Fix the thing", "body": "Fix the thing on the page"},
+        )
+    )
+    assert request.source == "discord"
+    assert request.id is None
+    assert "discord" not in GIVEN_ID_SOURCES
+
+
+def test_a_discord_key_carries_its_source() -> None:
+    with pytest.raises(ValidationError, match="must start with discord."):
+        TaskCreateRequest.model_validate(
+            _request(source="discord", external_id="manual.1")
+        )
+
+
+@pytest.mark.parametrize("parent", ["DTP-00012", "MINI-1112", "VN-3", "UNK-00001"])
+def test_a_request_may_name_its_parent_task(parent: str) -> None:
+    request = TaskCreateRequest.model_validate(_request(parent_id=parent))
+    assert request.parent_id == parent
+
+
+@pytest.mark.parametrize("parent", ["infra#4", "dtp-12", "the big one", ""])
+def test_a_parent_must_be_a_board_task_id(parent: str) -> None:
+    with pytest.raises(ValidationError):
+        TaskCreateRequest.model_validate(_request(parent_id=parent))
+
+
+def test_no_parent_is_sent_when_none_is_given() -> None:
+    request = TaskCreateRequest.model_validate(_request())
+    assert "parent_id" not in request.model_dump(exclude_unset=True)
+
+
+def test_a_minted_report_names_the_request_and_its_task() -> None:
+    minted = TaskRequestMinted(
+        external_id="discord.1", task_id="UNK-00001", task_gid="123"
+    )
+    assert minted.task_id == "UNK-00001"
+    with pytest.raises(ValidationError):
+        TaskRequestMinted.model_validate({"external_id": "discord.1"})
+
+
+def test_a_request_record_keeps_the_draft_as_sent() -> None:
+    record = TaskRequestRecord.model_validate(
+        {
+            "id": 1,
+            "source": "discord",
+            "external_id": "discord.1",
+            "principal": "api:owner",
+            "received_at": "2026-12-12T21:00:00Z",
+            "draft": _request(source="discord", external_id="discord.1"),
+        }
+    )
+    assert record.task_id is None and record.minted_at is None
+    assert record.draft["draft"] == {"title": "Call the venue"}
 
 
 def test_a_blank_title_is_allowed() -> None:

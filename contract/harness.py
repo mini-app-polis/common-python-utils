@@ -67,6 +67,14 @@ NOT_EXERCISED: dict[str, str] = {
         "development has no queues: task-manager-dev-jobs.fifo is not "
         "provisioned, so the API cannot enqueue the job"
     ),
+    "record_task_minted": (
+        "the contract-suite machine holds no tasks.requests.mint scope, and "
+        "the id is the task manager's to report"
+    ),
+    "list_task_requests": (
+        "the task-request record is the owner's alone; the contract-suite "
+        "machine holds no tasks.requests.read scope"
+    ),
     "request_sweep": (
         "development has no queues: task-manager-dev-jobs.fifo is not "
         "provisioned, so the API cannot enqueue the sweep"

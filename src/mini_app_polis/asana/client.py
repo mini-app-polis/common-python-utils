@@ -319,6 +319,14 @@ class AsanaClient:
             json_payload={"data": {"task": task_gid}},
         )
 
+    def set_parent(self, task_gid: str, parent_gid: str) -> None:
+        """Make a task a subtask of ``parent_gid``, at the end of its subtasks."""
+        self._request(
+            "POST",
+            f"/tasks/{quote(task_gid, safe='')}/setParent",
+            json_payload={"data": {"parent": parent_gid}},
+        )
+
     def get_task(self, task_gid: str, project_gid: str) -> AsanaTaskRecord | None:
         """One task as ``list_project_tasks`` reads it, or None if it is gone.
 

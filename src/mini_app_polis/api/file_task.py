@@ -11,7 +11,10 @@ Run it under Doppler in the ``owner-session`` project, which holds
         file-task --key split-the-vault --title "Split the Doppler vault" \\
         --where infra --effort M --executor cowork --body "Why: …"
 
-or with the whole draft as JSON (``--json draft.json``, or ``--json -`` for
+``--parent DTP-00012`` files the task under that compound task, numbered
+under it (``DTP-00012-01``).
+
+Or with the whole draft as JSON (``--json draft.json``, or ``--json -`` for
 standard input), in the shape of ``mini_app_polis.api.contract.TaskDraft``.
 
 ``--key`` is required and becomes ``manual.<key>``. Pick something stable
@@ -62,6 +65,11 @@ def _parser() -> argparse.ArgumentParser:
         metavar="PATH",
         help="The draft as JSON (a TaskDraft); '-' reads standard input.",
     )
+    parser.add_argument(
+        "--parent",
+        metavar="TASK_ID",
+        help="File under this compound task (its board id, e.g. DTP-00012).",
+    )
     parser.add_argument("--title", default="")
     parser.add_argument("--done-when")
     parser.add_argument("--where")
@@ -108,7 +116,11 @@ def main(
     args = _parser().parse_args(argv)
     try:
         request = TaskCreateRequest(
-            source="manual", external_id=f"manual.{args.key}", draft=_draft(args)
+            source="manual",
+            external_id=f"manual.{args.key}",
+            draft=_draft(args),
+            # Only when given: an unset field is not sent at all.
+            **({"parent_id": args.parent} if args.parent else {}),
         )
     except (ValidationError, ValueError, OSError) as exc:
         first = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
