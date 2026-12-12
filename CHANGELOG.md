@@ -1,3 +1,10 @@
+## [9.17.5](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.4...v9.17.5) (2026-12-12)
+
+
+### Bug Fixes
+
+* **spotify:** link the default playlist description to the wcs set history ([8d5cf5a](https://github.com/mini-app-polis/common-python-utils/commit/8d5cf5a7b2d6760583648c2340962910d9fff79b))
+
 ## [9.17.4](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.3...v9.17.4) (2026-12-11)
 
 
