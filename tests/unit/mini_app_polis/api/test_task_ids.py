@@ -22,7 +22,7 @@ from mini_app_polis.api.contract import (
         "DTP-00012-01",
         "UNK-00001-01",
         "INFRA-00003",
-        "MINI-1112",
+        "OPS-417",
         "VN-3",
         "INF-2",
         "ROT-4",
@@ -54,7 +54,7 @@ def test_an_issue_is_an_id_but_not_a_minted_one() -> None:
     [
         ("DTP-00012", "DTP"),
         ("DTP-00012-01", "DTP"),
-        ("MINI-1112", "MINI"),
+        ("DEEJ-7", "DEEJ"),
         ("INFRA-00001", "INFRA"),
         ("infra#4", None),
         ("nonsense", None),
@@ -71,9 +71,9 @@ def test_the_prefix_is_read_from_any_minted_id(
     [
         ("DTP-00012-01", "DTP-00012"),
         ("VN-3-01", "VN-3"),
-        ("MINI-1112-12", "MINI-1112"),
+        ("DEEJ-7-12", "DEEJ-7"),
         ("DTP-00012", None),
-        ("MINI-1112", None),
+        ("DEEJ-7", None),
         ("infra#4", None),
     ],
 )
@@ -82,5 +82,5 @@ def test_a_child_names_its_parent(task_id: str, parent: str | None) -> None:
 
 
 def test_finding_ids_in_text_keeps_a_child_id_whole() -> None:
-    text = "Blocked by: DTP-00012-01, MINI-1110 and infra#4"
-    assert re.findall(TASK_ID_PATTERN, text) == ["DTP-00012-01", "MINI-1110", "infra#4"]
+    text = "Blocked by: DTP-00012-01, DEEJ-7 and infra#4"
+    assert re.findall(TASK_ID_PATTERN, text) == ["DTP-00012-01", "DEEJ-7", "infra#4"]
