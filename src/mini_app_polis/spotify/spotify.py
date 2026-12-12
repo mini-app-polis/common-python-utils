@@ -618,7 +618,7 @@ def trim_playlist_to_limit(limit: int = 200) -> None:
 
 def create_playlist(
     name: str,
-    description: str = "Generated automatically by Deejay Marvel Automation Tools. Spreadsheets of history, and song not found on Spotify can be found at www.mini_app_polislevine.com/dj-marvel",
+    description: str = "Generated automatically by Deejay Marvel Automation Tools. Set history: https://wcs.kaianolevine.com/sets/",
 ) -> str | None:
     """Create a Spotify playlist and return its playlist ID."""
     return _get_api().create_playlist(name, description)
