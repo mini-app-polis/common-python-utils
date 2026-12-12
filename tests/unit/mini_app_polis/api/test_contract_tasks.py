@@ -78,7 +78,7 @@ def test_a_discord_key_carries_its_source() -> None:
         )
 
 
-@pytest.mark.parametrize("parent", ["DTP-00012", "MINI-1112", "VN-3", "UNK-00001"])
+@pytest.mark.parametrize("parent", ["DTP-00012", "DEEJ-7", "VN-3", "UNK-00001"])
 def test_a_request_may_name_its_parent_task(parent: str) -> None:
     request = TaskCreateRequest.model_validate(_request(parent_id=parent))
     assert request.parent_id == parent
