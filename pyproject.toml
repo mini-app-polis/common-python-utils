@@ -56,6 +56,10 @@ google = [
   "google-api-python-client>=2.177.0,<3.0.0",
   "gspread>=6.0.2,<7.0.0",
 ]
+# mini_app_polis.google.CalendarFacade: reading the owner's calendar. It
+# lives in the google package and uses its credentials, so it takes the same
+# packages; an extra of its own names the dependency where it is used.
+calendar = ["miniapppolis-common-utils[google]"]
 # mini_app_polis.spotify.
 spotify = ["spotipy>=2.23.0,<3.0.0"]
 # mini_app_polis.mp3: reading and writing tags, and identifying a recording.

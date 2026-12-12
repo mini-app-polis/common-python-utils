@@ -33,6 +33,7 @@ add the ones your code imports:
 | Extra | Module | Brings |
 |---|---|---|
 | `google` | `mini_app_polis.google` | google-auth, google-api-python-client, gspread |
+| `calendar` | `mini_app_polis.google.CalendarFacade` | the `google` extra |
 | `spotify` | `mini_app_polis.spotify` | spotipy |
 | `mp3` | `mini_app_polis.mp3` | mutagen, music-tag, pyacoustid, musicbrainzngs |
 | `llm` | `mini_app_polis.llm` | openai, anthropic, jsonschema |
@@ -65,7 +66,7 @@ modules it imports.
 | `discord.py` | `from mini_app_polis import discord` | Discord webhook transport: named channels, rate-limit cooldowns, environment labels, never raises |
 | `doppler.py` | `from mini_app_polis.doppler import DopplerClient` | Reads and writes secrets in one Doppler config (API or CLI), and the `check-doppler-keys` console script |
 | `environment.py` | `from mini_app_polis.environment import current_environment, effect_enabled` | Which environment this process is in, which outbound effects it may make, and which name an environment-specific variable is read under (`_DEV` outside production). `log_settings(settings, allowlist=None)` logs one line per effective setting at startup, with a value only for names on the allowlist (an iterable, or `SETTINGS_ALLOWLIST` when none is passed; a missing or empty list shows no values) |
-| `google/` | `from mini_app_polis.google import GoogleAPI` | Drive + Sheets facade |
+| `google/` | `from mini_app_polis.google import GoogleAPI, CalendarFacade` | Drive + Sheets facade; read-only Calendar events (`calendar` extra) |
 | `lambda_worker.py` | `from mini_app_polis.lambda_worker import deadline, parse_message, process_records` | A Lambda queue consumer's glue: stop before the timeout (`RunOutOfTime`), read a `{type, version, payload}` message, name failed records in `batchItemFailures` |
 | `llm/` | `from mini_app_polis.llm import build_llm, LLMMessage` | OpenAI + Anthropic clients (optional extra) |
 | `logger.py` | `from mini_app_polis import logger` | The fleet's logger: level from `LOGGING_LEVEL`, JSON on Railway, credential-printing libraries held at INFO |
@@ -123,9 +124,20 @@ doppler run --project owner-session --config prd -- uv run file-task --key split
 names the intent, so running it again files nothing new. `--json PATH`
 (or `--json -`) takes the whole draft as a `TaskDraft` instead of flags.
 `--executor` (`agent`, `cowork`, `person`; default `agent`) is what the
-task's `Executor:` line will say. The command prints the key and the API's
+task's `Executor:` line will say. `--parent DTP-00012` files the task under
+that compound task, numbered under it (`DTP-00012-01`); `parent_id` in the
+request does the same for any source. The command prints the key and the API's
 answer, never the API key, and exits non-zero with one line saying why
 when the draft or the request is refused.
+
+### Task ids
+
+`mini_app_polis.api.contract.task_ids` reads the ids the board writes, the
+same way in every consumer: `is_task_id`, `prefix_of`, `parent_of`, and
+`TASK_ID_PATTERN` for finding ids in text. A minted id is
+`<PREFIX>-<number>` (new ones five digits, `DTP-00012`; older ones unpadded,
+`MINI-1112`), a child id adds two digits under its parent (`DTP-00012-01`),
+and an issue's id is `repo#n`. Minting is the task manager's alone.
 
 ### Asking for a sweep from a working session
 
@@ -319,6 +331,27 @@ result.unsupported  # set when the file cannot be tagged; it is left alone
 Neither profile ever empties a value: a catalog value that is missing never
 clears a tag, and an empty file field never clears an entry's value.
 `dry_run=True` writes nothing.
+
+### Calendar (requires `calendar` extra)
+
+Reads events from one Google Calendar as the fleet's service account, with
+the read-only calendar scope only. The calendar is configuration, never
+code: `GOOGLE_CALENDAR_ID` (or `calendar_id=`), and the owner shares that
+calendar with the service account's email.
+
+```python
+from datetime import UTC, datetime, timedelta
+from mini_app_polis.google import CalendarFacade
+
+calendar = CalendarFacade.from_env()
+now = datetime.now(UTC)
+for event in calendar.list_events(now, now + timedelta(days=7), query="social"):
+    print(event.start, event.summary, event.location)
+```
+
+Recurring events come back as single occurrences, ordered by start, without
+cancelled ones. A timed event's `start` and `end` are timezone-aware
+datetimes; an all-day event's are dates (`all_day=True`).
 
 ### LLM (requires `llm` extra)
 

@@ -73,6 +73,11 @@ def build_drive_service(creds) -> Any:
     return build("drive", "v3", credentials=creds)
 
 
+def build_calendar_service(creds) -> Any:
+    """Build an authenticated Google Calendar API service client."""
+    return build("calendar", "v3", credentials=creds)
+
+
 def build_gspread_client(creds) -> gspread.Client:
     """Build an authenticated gspread client from service account credentials."""
     return gspread.authorize(creds)

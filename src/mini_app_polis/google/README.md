@@ -34,12 +34,13 @@ google/
 ├── sheets.py            # SheetsFacade
 ├── sheets_formatting.py # SheetsFormatter (SheetsFacade.formatter)
 ├── drive.py             # DriveFacade
+├── calendar.py          # CalendarFacade (read-only events)
 ├── types.py             # small dataclasses (e.g. DriveFile)
 └── errors.py            # custom exceptions
 ```
 
 ### Public vs Private
-- **Public API:** `GoogleAPI`, `SheetsFacade`, `DriveFacade`
+- **Public API:** `GoogleAPI`, `SheetsFacade`, `DriveFacade`, `CalendarFacade`
 - **Private internals:** `_auth.py`, `_retry.py`
 
 Callers should treat anything prefixed with `_` as internal and unstable.
@@ -269,3 +270,22 @@ from mini_app_polis.google import GoogleAPI
 ```
 
 Everything else is an implementation detail.
+
+---
+
+## 📅 Calendar (read-only)
+
+`CalendarFacade` is built on its own, not through `GoogleAPI`: it asks for
+the read-only calendar scope only, so nothing built on it can change a
+calendar. The calendar's id comes from `GOOGLE_CALENDAR_ID` (or
+`calendar_id=`), never from code.
+
+```python
+from mini_app_polis.google import CalendarFacade
+
+events = CalendarFacade.from_env().list_events(start, end)  # aware datetimes
+```
+
+Each `CalendarEvent` has `id`, `summary`, `start`, `end`, `all_day`,
+`location` and `description`. Recurring events are expanded into their
+occurrences; cancelled occurrences are left out.
