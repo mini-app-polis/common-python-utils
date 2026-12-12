@@ -104,6 +104,9 @@ from .secret_rotations import (
 from .tasks import (
     TaskCreateAccepted,
     TaskCreateRequest,
+    TaskRequestMinted,
+    TaskRequestMintedResult,
+    TaskRequestRecord,
     TaskSweepAccepted,
     TaskSweepRequest,
 )
@@ -447,6 +450,24 @@ ENDPOINTS: tuple[Endpoint, ...] = (
         request=TaskCreateRequest,
         response=TaskCreateAccepted,
         scope="tasks.requests.create",
+    ),
+    # The record of task requests: the task manager writes the id it minted
+    # for a request; the owner reads requests back by task id or external id.
+    Endpoint(
+        name="record_task_minted",
+        method="POST",
+        path="/v1/tasks/requests/minted",
+        request=TaskRequestMinted,
+        response=TaskRequestMintedResult,
+        scope="tasks.requests.mint",
+    ),
+    Endpoint(
+        name="list_task_requests",
+        method="GET",
+        path="/v1/tasks/requests",
+        request=None,
+        response=list[TaskRequestRecord],
+        scope="tasks.requests.read",
     ),
     Endpoint(
         name="request_sweep",

@@ -462,6 +462,20 @@ def test_move_task_to_section_posts_the_task() -> None:
     assert json.loads(seen[0].content) == {"data": {"task": "t1"}}
 
 
+def test_set_parent_posts_the_parent() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"data": {}})
+
+    _client(handler).set_parent("t1", "p9")
+
+    assert seen[0].method == "POST"
+    assert seen[0].url.path == "/api/1.0/tasks/t1/setParent"
+    assert json.loads(seen[0].content) == {"data": {"parent": "p9"}}
+
+
 # ---------------------------------------------------------------------------
 # get_task, update_task, add_tag, remove_tag, add_comment, list_comments
 # ---------------------------------------------------------------------------

@@ -126,3 +126,32 @@ def test_the_session_files_as_its_own_machine(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(file_task.KaianoApiClient, "from_env", staticmethod(from_env))
     assert file_task.main(["--key", "k", "--title", "t"]) == 0
     assert built == ["claude-session"]
+
+
+def test_parent_files_the_task_under_a_compound_task() -> None:
+    api = FakeApi()
+    code = file_task.main(
+        ["--key", "child", "--title", "A child", "--parent", "UNK-00001"],
+        client=api,  # type: ignore[arg-type]
+    )
+    assert code == 0
+    (sent,) = api.sent
+    assert sent.parent_id == "UNK-00001"
+
+
+def test_no_parent_sends_no_parent_field() -> None:
+    api = FakeApi()
+    assert file_task.main(["--key", "k", "--title", "T"], client=api) == 0  # type: ignore[arg-type]
+    (sent,) = api.sent
+    assert "parent_id" not in sent.model_dump(exclude_unset=True)
+
+
+def test_a_parent_that_is_not_a_task_id_is_refused(capsys) -> None:
+    api = FakeApi()
+    code = file_task.main(
+        ["--key", "k", "--title", "T", "--parent", "infra#4"],
+        client=api,  # type: ignore[arg-type]
+    )
+    assert code == 2
+    assert api.sent == []
+    assert "refused" in capsys.readouterr().err

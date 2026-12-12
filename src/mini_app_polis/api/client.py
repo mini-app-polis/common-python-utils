@@ -135,6 +135,9 @@ from .contract import (
     SpotifyPlaylistsIngestResponse,
     TaskCreateAccepted,
     TaskCreateRequest,
+    TaskRequestMinted,
+    TaskRequestMintedResult,
+    TaskRequestRecord,
     TaskSweepAccepted,
     TaskSweepRequest,
     TranscriptionRunAccepted,
@@ -960,6 +963,34 @@ class KaianoApiClient:
         Asking twice for one ``external_id`` makes one task.
         """
         return cast(TaskCreateAccepted, self._call("request_task", payload))
+
+    def record_task_minted(self, payload: TaskRequestMinted) -> TaskRequestMintedResult:
+        """``POST /v1/tasks/requests/minted`` — the id minted for a request.
+
+        Written to every recorded request with the payload's ``external_id``.
+        Sending it again changes nothing.
+        """
+        return cast(TaskRequestMintedResult, self._call("record_task_minted", payload))
+
+    def list_task_requests(
+        self,
+        *,
+        task_id: str | None = None,
+        external_id: str | None = None,
+    ) -> list[TaskRequestRecord]:
+        """``GET /v1/tasks/requests`` — recorded task requests, owner only.
+
+        Name the task by its board id or by the source's external id.
+        """
+        params = {
+            key: value
+            for key, value in {"task_id": task_id, "external_id": external_id}.items()
+            if value is not None
+        }
+        return cast(
+            list[TaskRequestRecord],
+            self._call("list_task_requests", params=params or None),
+        )
 
     def request_sweep(self, payload: TaskSweepRequest) -> TaskSweepAccepted:
         """``POST /v1/tasks/sweeps`` — ask the task manager for a sweep now.
