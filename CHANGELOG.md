@@ -1,3 +1,11 @@
+# [9.18.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.5...v9.18.0) (2026-12-12)
+
+
+### Features
+
+* **contract:** category task ids, discord source, parent_id and the task-request record ([e22e88c](https://github.com/mini-app-polis/common-python-utils/commit/e22e88c749bfa4ca5e316eee6bc29b18752b5cd2))
+* **google:** read-only calendar client in its own extra ([23c0b46](https://github.com/mini-app-polis/common-python-utils/commit/23c0b46a0b3906c1f0f0c6dddcb10a3295276983))
+
 ## [9.17.5](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.4...v9.17.5) (2026-12-12)
 
 
