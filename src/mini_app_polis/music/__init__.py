@@ -3,6 +3,7 @@
 Shared music data utilities used across processors and APIs.
 """
 
+from .catalog_key import build_ingest_tracks, ingest_track
 from .matching import (
     MATCH_THRESHOLDS,
     MatchLevel,
@@ -30,7 +31,9 @@ __all__ = [
     "PlaylistEntry",
     "PlaylistFormat",
     "UnreadableLine",
+    "build_ingest_tracks",
     "detect_format",
+    "ingest_track",
     "match_key",
     "match_level",
     "normalize_for_matching",

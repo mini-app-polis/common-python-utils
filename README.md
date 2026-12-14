@@ -61,8 +61,9 @@ modules it imports.
 | `api/` | `from mini_app_polis.api import KaianoApiClient` | HTTP client for internal FastAPI services |
 | `api/contract/` | `from mini_app_polis.api.contract import IngestSet, ENDPOINTS` | Typed request/response models for the Kaiano API endpoints the fleet calls |
 | `asana/` | `from mini_app_polis.asana import AsanaClient` | Asana task creation with external-id idempotency |
+| `cog_reports.py` | `from mini_app_polis.cog_reports import CogReporter, requested` | One cog's run reports with its `repo` and `version` bound once (`CogReporter`: `post_run_finding`, `report`, `run_report`), counters it keeps out of the text, and the request that asked for the run named on every report (`requested`, `current_request`, `name_request`) |
 | `config.py` | `from mini_app_polis import config` | Env-var driven shared config (Spotify, Google, VDJ) |
-| `deadline.py` | `from mini_app_polis.deadline import run_deadline` | A run deadline the library's retry loops respect: no attempt starts, and no backoff is waited out, past it; `without_run_deadline()` lifts it for cleanup |
+| `deadline.py` | `from mini_app_polis.deadline import run_deadline` | A run deadline the library's retry loops respect: no attempt starts, and no backoff is waited out, past it; `run_deadline_passed()` says when an outcome reached past it is not to be trusted; `without_run_deadline()` lifts it for cleanup |
 | `discord.py` | `from mini_app_polis import discord` | Discord webhook transport: named channels, rate-limit cooldowns, environment labels, never raises |
 | `doppler.py` | `from mini_app_polis.doppler import DopplerClient` | Reads and writes secrets in one Doppler config (API or CLI), and the `check-doppler-keys` console script |
 | `environment.py` | `from mini_app_polis.environment import current_environment, effect_enabled` | Which environment this process is in, which outbound effects it may make, and which name an environment-specific variable is read under (`_DEV` outside production). `log_settings(settings, allowlist=None)` logs one line per effective setting at startup, with a value only for names on the allowlist (an iterable, or `SETTINGS_ALLOWLIST` when none is passed; a missing or empty list shows no values) |
@@ -71,7 +72,7 @@ modules it imports.
 | `llm/` | `from mini_app_polis.llm import build_llm, LLMMessage` | OpenAI + Anthropic clients (optional extra) |
 | `logger.py` | `from mini_app_polis import logger` | The fleet's logger: level from `LOGGING_LEVEL`, JSON on Railway, credential-printing libraries held at INFO |
 | `mp3/` | `from mini_app_polis.mp3 import ...` | AcoustID identification, tagging, renaming; `mp3.tag.AudioTagger` tags MP3, FLAC, Ogg Vorbis, Ogg Opus, M4A, WAV and AIFF |
-| `music/` | `from mini_app_polis.music import normalize_for_matching, parse_playlist, match_level` | Music data utilities: title/artist normalization; `parse_playlist` reads a DJ's song list (VirtualDJ `.m3u` and `.csv`, djay Pro set `.csv`, other `.m3u`, CSV with title and artist columns, rows pasted from DJ software, plain `Title - Artist` text) into entries plus the lines it could not read; `match_level` says how likely two title/artist pairs are one song (`exact`, `likely`, `possible`, `none`) |
+| `music/` | `from mini_app_polis.music import normalize_for_matching, parse_playlist, match_level` | Music data utilities: title/artist normalization; `parse_playlist` reads a DJ's song list (VirtualDJ `.m3u` and `.csv`, djay Pro set `.csv`, other `.m3u`, CSV with title and artist columns, rows pasted from DJ software, plain `Title - Artist` text) into entries plus the lines it could not read; `match_level` says how likely two title/artist pairs are one song (`exact`, `likely`, `possible`, `none`); `build_ingest_tracks` / `ingest_track` build the `IngestTrack` a set import sends and a file is looked up in the catalog by, one way for both |
 | `pipeline_status.py` | `from mini_app_polis.pipeline_status import RunReport, post_findings` | Run reports to the runs channel and graded findings to the API |
 | `request_metrics.py` | `from mini_app_polis.request_metrics import RequestMetricsMiddleware` | ASGI middleware publishing an API's request latency and error counts to CloudWatch |
 | `sentry.py` | `from mini_app_polis.sentry import init_sentry` | Starts Sentry for a service with the fleet defaults; an empty DSN in production logs an ERROR instead of skipping silently (CD-038) |
@@ -521,7 +522,9 @@ chained from the previous error), and a backoff that would end at or past it
 is skipped, re-raising the error that prompted it. An attempt already in
 flight is not interrupted, so leave room for one call's own timeout. Nesting
 keeps the earlier deadline; `remaining_seconds()` returns `None` when none is
-set, and without one nothing changes.
+set, and without one nothing changes. Past the deadline every such call fails
+fast, so an outcome a caller reached there (an "empty" sheet, a "missing"
+file) is not to be trusted: check `run_deadline_passed()` before acting on one.
 
 Cleanup that must happen because the run is out of time — rolling back a
 half-finished write — would be refused by the deadline that triggered it.
