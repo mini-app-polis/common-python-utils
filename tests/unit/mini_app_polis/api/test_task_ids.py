@@ -28,6 +28,8 @@ from mini_app_polis.api.contract import (
         "ROT-4",
         "DEEJ-7",
         "VN-3-01",
+        "MINI-1110-06-01",
+        "DTP-00012-01-02-03",
         "infra#4",
         "task-manager-cog#12",
     ],
@@ -37,7 +39,17 @@ def test_every_shape_on_the_board_is_an_id(task_id: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["", "dtp-12", "DTP-", "DTP-12x", "DTP-00012-1", "DTP-00012-001", "#4"]
+    "text",
+    [
+        "",
+        "dtp-12",
+        "DTP-",
+        "DTP-12x",
+        "DTP-00012-1",
+        "DTP-00012-001",
+        "DTP-00012-01-1",
+        "#4",
+    ],
 )
 def test_other_text_is_not_an_id(text: str) -> None:
     assert not is_task_id(text)
@@ -54,6 +66,7 @@ def test_an_issue_is_an_id_but_not_a_minted_one() -> None:
     [
         ("DTP-00012", "DTP"),
         ("DTP-00012-01", "DTP"),
+        ("MINI-1110-06-01", "MINI"),
         ("DEEJ-7", "DEEJ"),
         ("INFRA-00001", "INFRA"),
         ("infra#4", None),
@@ -72,6 +85,8 @@ def test_the_prefix_is_read_from_any_minted_id(
         ("DTP-00012-01", "DTP-00012"),
         ("VN-3-01", "VN-3"),
         ("DEEJ-7-12", "DEEJ-7"),
+        ("MINI-1110-06-01", "MINI-1110-06"),
+        ("DTP-00012-01-02-03", "DTP-00012-01-02"),
         ("DTP-00012", None),
         ("DEEJ-7", None),
         ("infra#4", None),
@@ -84,3 +99,9 @@ def test_a_child_names_its_parent(task_id: str, parent: str | None) -> None:
 def test_finding_ids_in_text_keeps_a_child_id_whole() -> None:
     text = "Blocked by: DTP-00012-01, DEEJ-7 and infra#4"
     assert re.findall(TASK_ID_PATTERN, text) == ["DTP-00012-01", "DEEJ-7", "infra#4"]
+
+
+def test_finding_ids_in_text_keeps_a_child_of_a_child_whole() -> None:
+    text = "Blocked by: MINI-1110-06-01 and MINI-1110-04"
+    assert re.findall(TASK_ID_PATTERN, text) == ["MINI-1110-06-01", "MINI-1110-04"]
+    assert is_minted_id("MINI-1110-06-01")
