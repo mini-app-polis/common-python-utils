@@ -28,7 +28,7 @@ from mini_app_polis.api.contract import (
         "ROT-4",
         "DEEJ-7",
         "VN-3-01",
-        "MINI-1110-06-01",
+        "EX-1234-06-01",
         "DTP-00012-01-02-03",
         "infra#4",
         "task-manager-cog#12",
@@ -66,7 +66,7 @@ def test_an_issue_is_an_id_but_not_a_minted_one() -> None:
     [
         ("DTP-00012", "DTP"),
         ("DTP-00012-01", "DTP"),
-        ("MINI-1110-06-01", "MINI"),
+        ("EX-1234-06-01", "EX"),
         ("DEEJ-7", "DEEJ"),
         ("INFRA-00001", "INFRA"),
         ("infra#4", None),
@@ -85,7 +85,7 @@ def test_the_prefix_is_read_from_any_minted_id(
         ("DTP-00012-01", "DTP-00012"),
         ("VN-3-01", "VN-3"),
         ("DEEJ-7-12", "DEEJ-7"),
-        ("MINI-1110-06-01", "MINI-1110-06"),
+        ("EX-1234-06-01", "EX-1234-06"),
         ("DTP-00012-01-02-03", "DTP-00012-01-02"),
         ("DTP-00012", None),
         ("DEEJ-7", None),
@@ -102,6 +102,6 @@ def test_finding_ids_in_text_keeps_a_child_id_whole() -> None:
 
 
 def test_finding_ids_in_text_keeps_a_child_of_a_child_whole() -> None:
-    text = "Blocked by: MINI-1110-06-01 and MINI-1110-04"
-    assert re.findall(TASK_ID_PATTERN, text) == ["MINI-1110-06-01", "MINI-1110-04"]
-    assert is_minted_id("MINI-1110-06-01")
+    text = "Blocked by: EX-1234-06-01 and EX-1234-04"
+    assert re.findall(TASK_ID_PATTERN, text) == ["EX-1234-06-01", "EX-1234-04"]
+    assert is_minted_id("EX-1234-06-01")
