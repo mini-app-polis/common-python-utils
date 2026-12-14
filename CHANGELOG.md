@@ -1,3 +1,10 @@
+## [9.18.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.18.0...v9.18.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** bump the minor-and-patch group with 7 updates ([8ad82bf](https://github.com/mini-app-polis/common-python-utils/commit/8ad82bf7ee6df756a51ee5524a063d02d5145798))
+
 # [9.18.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.17.5...v9.18.0) (2026-12-12)
 
 
