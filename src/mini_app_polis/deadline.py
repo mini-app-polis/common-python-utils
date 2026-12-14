@@ -76,6 +76,7 @@ __all__ = [
     "RunDeadlineReached",
     "remaining_seconds",
     "run_deadline",
+    "run_deadline_passed",
     "without_run_deadline",
 ]
 
@@ -145,6 +146,21 @@ def remaining_seconds() -> float | None:
     if deadline is None:
         return None
     return deadline - time.monotonic()
+
+
+def run_deadline_passed() -> bool:
+    """Whether the run deadline has passed. Always ``False`` with none set.
+
+    Past it, every call through this package's retry loops fails fast with
+    :class:`RunDeadlineReached` — a :class:`TimeoutError`, which a caller's
+    ``except Exception`` takes for an ordinary failure: an unreadable sheet
+    reads as one with no rows, a refused listing as an empty folder. So an
+    outcome reached past the deadline is not to be trusted; check this
+    before acting on one, and stop the run (or roll back under
+    :func:`without_run_deadline`) instead.
+    """
+    remaining = remaining_seconds()
+    return remaining is not None and remaining <= 0
 
 
 def _ensure_time_left(context: str, last_error: BaseException | None = None) -> None:

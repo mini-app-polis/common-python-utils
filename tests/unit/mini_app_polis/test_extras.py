@@ -37,6 +37,7 @@ CORE_MODULES = [
     "mini_app_polis.api",
     "mini_app_polis.api.contract",
     "mini_app_polis.asana",
+    "mini_app_polis.cog_reports",
     "mini_app_polis.config",
     "mini_app_polis.deadline",
     "mini_app_polis.discord",

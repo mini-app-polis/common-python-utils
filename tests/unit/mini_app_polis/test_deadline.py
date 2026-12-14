@@ -13,6 +13,7 @@ from mini_app_polis.deadline import (
     RunDeadlineReached,
     remaining_seconds,
     run_deadline,
+    run_deadline_passed,
     without_run_deadline,
 )
 
@@ -162,3 +163,14 @@ def test_without_run_deadline_propagates_into_asyncio_to_thread():
             return await asyncio.to_thread(remaining_seconds)
 
     assert asyncio.run(main()) is None
+
+
+def test_run_deadline_passed_only_once_it_has(clock):
+    assert run_deadline_passed() is False  # none set
+    with run_deadline(5):
+        assert run_deadline_passed() is False
+        clock.now += 5
+        assert run_deadline_passed() is True
+        with without_run_deadline():
+            assert run_deadline_passed() is False
+    assert run_deadline_passed() is False
