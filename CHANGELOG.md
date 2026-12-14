@@ -1,3 +1,10 @@
+# [9.19.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.18.2...v9.19.0) (2026-12-14)
+
+
+### Features
+
+* **cog-reports:** share deadline check, run-report conveniences and catalog lookup key ([5ca0f96](https://github.com/mini-app-polis/common-python-utils/commit/5ca0f960d40b9673fc4b60d4b4da4058fd8b49ca))
+
 ## [9.18.2](https://github.com/mini-app-polis/common-python-utils/compare/v9.18.1...v9.18.2) (2026-12-14)
 
 
