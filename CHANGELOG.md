@@ -1,3 +1,10 @@
+## [9.18.2](https://github.com/mini-app-polis/common-python-utils/compare/v9.18.1...v9.18.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **contract:** read a child of a child task id (PREFIX-N-YY-YY) as one id ([6f1a556](https://github.com/mini-app-polis/common-python-utils/commit/6f1a5560c69b3b785ff8df573145644b3faae5a1))
+
 ## [9.18.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.18.0...v9.18.1) (2026-12-14)
 
 
