@@ -1,3 +1,10 @@
+# [9.20.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.19.0...v9.20.0) (2026-12-15)
+
+
+### Features
+
+* **tidal:** a TIDAL client on TIDAL's official API v2: track search, and playlist create, find, add, read and clear with the owner's token ([80cec14](https://github.com/mini-app-polis/common-python-utils/commit/80cec1465f050f0c14cacd60d4fe44e5b7384097))
+
 # [9.19.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.18.2...v9.19.0) (2026-12-14)
 
 
