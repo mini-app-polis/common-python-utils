@@ -4,6 +4,7 @@ the refused refresh token."""
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from collections.abc import Callable
 from typing import Any
@@ -435,3 +436,72 @@ def test_an_unreadable_retry_after_waits_two_seconds() -> None:
     assert (
         tidal_mod._retry_after(httpx.Response(429, headers={"Retry-After": "0"})) == 1.0
     )
+
+
+def test_owned_playlists_carry_what_a_snapshot_records(tidal: Tidal) -> None:
+    tidal.route(
+        "GET",
+        "/playlists",
+        httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "p1",
+                        "attributes": {
+                            "name": "2026-12-12 Social",
+                            "accessType": "PUBLIC",
+                            "numberOfItems": 42,
+                            "lastModifiedAt": "2026-12-12T23:00:00Z",
+                        },
+                    },
+                    {
+                        "id": "p2",
+                        "attributes": {
+                            "name": "Draft",
+                            "accessType": "UNLISTED",
+                            "lastModifiedAt": "not a time",
+                        },
+                    },
+                ],
+                "links": {"next": "/playlists?page[cursor]=c2"},
+            },
+        ),
+        httpx.Response(
+            200, json={"data": [{"id": "p3", "attributes": {}}], "links": {}}
+        ),
+    )
+
+    first, second, third = tidal.api(refresh_token="r").owned_playlists()
+
+    assert first == TidalPlaylist(
+        "p1",
+        "2026-12-12 Social",
+        public=True,
+        tracks_total=42,
+        last_modified_at=dt.datetime(2026, 12, 12, 23, 0, tzinfo=dt.UTC),
+    )
+    assert first.url == "https://tidal.com/playlist/p1"
+    assert (second.public, second.tracks_total, second.last_modified_at) == (
+        False,
+        0,
+        None,
+    )
+    assert third == TidalPlaylist("p3", "")
+
+
+def test_owned_playlists_need_the_owners_token(tidal: Tidal) -> None:
+    with pytest.raises(TidalUserTokenRequired):
+        tidal.api().owned_playlists()
+
+
+def test_user_id_is_the_signed_in_account(tidal: Tidal) -> None:
+    tidal.route(
+        "GET",
+        "/users/me",
+        httpx.Response(200, json={"data": {"id": "123456", "type": "users"}}),
+    )
+
+    assert tidal.api(refresh_token="r").user_id() == "123456"
+    (call,) = tidal.calls("GET", "/users/me")
+    assert call.headers["Accept"] == "application/vnd.api+json"
