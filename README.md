@@ -79,6 +79,7 @@ modules it imports.
 | `spotify/` | `from mini_app_polis.spotify import SpotifyAPI` | Spotipy wrapper; raises `SpotifyTokenExpired` when Spotify refuses the refresh token (`invalid_grant`, not retried); every request, token refresh included, is bounded by `SPOTIFY_REQUEST_TIMEOUT_SECONDS` |
 | `ssm_secrets.py` | `from mini_app_polis.ssm_secrets import load_secrets` | Loads a Lambda worker's secrets from SSM Parameter Store into the environment, at cold start and again each invocation |
 | `testing.py` | `from mini_app_polis.testing import RouteLedger` | The route ledger (TEST-018): a pytest plugin that fails a whole integration run on any API route no test called, and on exemptions that outlived their reason (`testing` extra) |
+| `tidal/` | `from mini_app_polis.tidal import TidalAPI` | TIDAL's official API v2 on httpx (no extra): track search with client credentials, and with the owner's refresh token (`TIDAL_REFRESH_TOKEN`) playlist create, find by name, add, read and clear; raises `TidalTokenExpired` when TIDAL refuses the refresh token (`invalid_grant`, not retried) and `TidalUserTokenRequired` for a write without it; `from_env()` returns None, with a warning, when `TIDAL_CLIENT_ID` or `TIDAL_CLIENT_SECRET` is missing |
 | `timing.py` | `from mini_app_polis import timing` | Per-invocation working vs waiting time, by service, as one CloudWatch line |
 | `vdj/` | `from mini_app_polis.vdj.m3u import ParseFacade` | VirtualDJ M3U parsing |
 

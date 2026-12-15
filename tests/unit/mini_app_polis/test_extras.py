@@ -47,6 +47,7 @@ CORE_MODULES = [
     "mini_app_polis.lambda_worker",
     "mini_app_polis.logger",
     "mini_app_polis.pipeline_status",
+    "mini_app_polis.tidal",
     "mini_app_polis.timing",
 ]
 
