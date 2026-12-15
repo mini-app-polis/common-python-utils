@@ -34,6 +34,8 @@ from .deejay import (
     SetListItem,
     SpotifyPlaylistsIngest,
     SpotifyPlaylistsIngestResponse,
+    TidalPlaylistsIngest,
+    TidalPlaylistsIngestResponse,
 )
 from .evaluations import (
     PipelineEvaluationCreate,
@@ -309,6 +311,14 @@ ENDPOINTS: tuple[Endpoint, ...] = (
         path="/v1/spotify/playlists",
         request=SpotifyPlaylistsIngest,
         response=SpotifyPlaylistsIngestResponse,
+        scope="catalog.sets.write",
+    ),
+    Endpoint(
+        name="ingest_tidal_playlists",
+        method="POST",
+        path="/v1/tidal/playlists",
+        request=TidalPlaylistsIngest,
+        response=TidalPlaylistsIngestResponse,
         scope="catalog.sets.write",
     ),
     Endpoint(

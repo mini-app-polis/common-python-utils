@@ -36,6 +36,9 @@ from .deejay import (
     SpotifyPlaylistIngest,
     SpotifyPlaylistsIngest,
     SpotifyPlaylistsIngestResponse,
+    TidalPlaylistIngest,
+    TidalPlaylistsIngest,
+    TidalPlaylistsIngestResponse,
 )
 from .endpoints import (
     ENDPOINTS,
@@ -403,6 +406,9 @@ __all__ = [
     "SpotifyPlaylistIngest",
     "SpotifyPlaylistsIngest",
     "SpotifyPlaylistsIngestResponse",
+    "TidalPlaylistIngest",
+    "TidalPlaylistsIngest",
+    "TidalPlaylistsIngestResponse",
     "TaskAgentResultMessage",
     "TaskCreateAccepted",
     "TaskCreateMessage",

@@ -140,6 +140,8 @@ from .contract import (
     TaskRequestRecord,
     TaskSweepAccepted,
     TaskSweepRequest,
+    TidalPlaylistsIngest,
+    TidalPlaylistsIngestResponse,
     TranscriptionRunAccepted,
     TranscriptionRunRequest,
     WcsSourceCreate,
@@ -867,6 +869,15 @@ class KaianoApiClient:
         return cast(
             SpotifyPlaylistsIngestResponse,
             self._call("ingest_spotify_playlists", payload),
+        )
+
+    def ingest_tidal_playlists(
+        self, payload: TidalPlaylistsIngest
+    ) -> TidalPlaylistsIngestResponse:
+        """``POST /v1/tidal/playlists`` — the owner's TIDAL playlists."""
+        return cast(
+            TidalPlaylistsIngestResponse,
+            self._call("ingest_tidal_playlists", payload),
         )
 
     def create_wcs_transcript(self, payload: WcsTranscriptCreate) -> WcsTranscriptItem:
