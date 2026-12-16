@@ -222,6 +222,25 @@ def test_the_old_value_is_not_retired_before_the_new_one_is_minted() -> None:
         )
 
 
+def test_a_first_value_is_recorded_as_issued_with_nothing_retired() -> None:
+    event = RotationEventCreate.model_validate(
+        _event(mode="issued", kind="manual", verification="unchecked")
+    )
+    assert event.mode == "issued"
+
+    with pytest.raises(ValidationError, match="no old value"):
+        RotationEventCreate.model_validate(
+            _event(mode="issued", retired=_MINTED.isoformat())
+        )
+
+
+def test_a_rotation_is_never_requested_as_issued() -> None:
+    with pytest.raises(ValidationError):
+        RotationRequest.model_validate(
+            {"name": "DEEJAY_COG_API_KEY", "config": "prd", "mode": "issued"}
+        )
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
