@@ -196,9 +196,13 @@ def test_lists_the_ingested_set_by_source_file(api: LedgerClient) -> None:
     assert f"{FIXTURE}.csv" in {item.source_file for item in listed}
 
 
-def test_records_where_the_ingested_set_is_published(api: LedgerClient) -> None:
+def test_records_where_the_ingested_set_is_published(
+    api: LedgerClient, unserved: dict[str, str]
+) -> None:
     """music-history-cog records each set's playlist, start time and
     SwingStation link; only the fields sent change."""
+    if "record_set_publishing" in unserved:
+        pytest.skip(unserved["record_set_publishing"])
     listed = api.list_sets(date_from=FIXTURE_DATE, date_to=FIXTURE_DATE, limit=200)
     fixture = next(item for item in listed if item.source_file == f"{FIXTURE}.csv")
 

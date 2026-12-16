@@ -457,7 +457,8 @@ class LedgerClient(KaianoApiClient):
         endpoint_name: str,
         body: BaseModel | None = None,
         params: dict[str, Any] | None = None,
+        path_params: dict[str, str] | None = None,
     ) -> Any:
-        out = super()._call(endpoint_name, body, params)
+        out = super()._call(endpoint_name, body, params, path_params)
         self.ledger.hit(endpoint_name)
         return out
