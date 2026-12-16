@@ -59,6 +59,7 @@ class SwingStationDailyLimit(SwingStationError):
 
     @property
     def retry_at(self) -> dt.datetime | None:
+        """When SwingStation takes uploads again, or None if it did not say."""
         return _timestamp(self.details.get("retry_at"))
 
 
@@ -96,6 +97,8 @@ class SocialSet:
     co_djs: tuple[str, ...] = ()
 
     def body(self, *, replace: bool) -> dict[str, Any]:
+        """The set as SwingStation's upload endpoint takes it, replacing an
+        upload of the same set when ``replace`` is true."""
         if (self.event_id is None) == (self.new_event is None):
             raise ValueError("a set needs exactly one of event_id and new_event")
         out: dict[str, Any] = {
