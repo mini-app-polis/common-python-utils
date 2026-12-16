@@ -41,6 +41,8 @@ from mini_app_polis.api.contract import (
     PipelineEvaluationItem,
     SpotifyPlaylistIngest,
     SpotifyPlaylistsIngest,
+    TidalPlaylistIngest,
+    TidalPlaylistsIngest,
     WcsTranscriptCreate,
     WcsWikiFacetDecision,
     WcsWikiFacetsState,
@@ -243,6 +245,28 @@ def test_spotify_playlists_leave_an_unchanged_snapshot_alone(
 
     api.ingest_spotify_playlists(payload)
     again = api.ingest_spotify_playlists(payload)
+
+    assert (again.upserted, again.unchanged) == (0, 1)
+
+
+def test_tidal_playlists_leave_an_unchanged_snapshot_alone(
+    api: LedgerClient,
+) -> None:
+    # A synthetic id, as for Spotify: the endpoint upserts by playlist id.
+    payload = TidalPlaylistsIngest(
+        playlists=[
+            TidalPlaylistIngest(
+                id=FIXTURE,
+                name="Contract Suite fixture",
+                url=f"https://tidal.com/playlist/{FIXTURE}",
+                last_modified_at=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
+                owner_id=MACHINE_NAME,
+            )
+        ]
+    )
+
+    api.ingest_tidal_playlists(payload)
+    again = api.ingest_tidal_playlists(payload)
 
     assert (again.upserted, again.unchanged) == (0, 1)
 
