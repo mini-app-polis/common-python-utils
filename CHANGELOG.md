@@ -1,3 +1,16 @@
+# [9.24.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.23.0...v9.24.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **swingstation:** log a fixed message when the API key is unset ([0c1f41e](https://github.com/mini-app-polis/common-python-utils/commit/0c1f41eddce6a6b7b0a4f53361bdc620bba29a01))
+
+
+### Features
+
+* add a SwingStation client, Spotify playlist descriptions and the SwingStation stats contract ([2ecd9a1](https://github.com/mini-app-polis/common-python-utils/commit/2ecd9a1428fadf0b0b560ebe73d42e8364e46130))
+* **api:** record a secret's first value as an issued event, not a rotation ([192f0c1](https://github.com/mini-app-polis/common-python-utils/commit/192f0c13ce4d799fa4cef531d5484639404de261))
+
 # [9.23.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.22.0...v9.23.0) (2026-12-16)
 
 
