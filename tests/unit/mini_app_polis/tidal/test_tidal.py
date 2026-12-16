@@ -360,6 +360,52 @@ def test_clearing_an_empty_playlist_removes_nothing(tidal: Tidal) -> None:
     assert tidal.calls("DELETE", "/playlists/pl/relationships/items") == []
 
 
+def _items(tidal: Tidal, track_ids: list[str]) -> None:
+    tidal.route(
+        "GET",
+        "/playlists/pl/relationships/items",
+        httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": t, "type": "tracks", "meta": {"itemId": f"e{n}"}}
+                    for n, t in enumerate(track_ids)
+                ],
+                "links": {},
+            },
+        ),
+    )
+    tidal.route(
+        "DELETE", "/playlists/pl/relationships/items", lambda _r: httpx.Response(204)
+    )
+
+
+def test_trim_removes_the_oldest_entries_beyond_the_limit(tidal: Tidal) -> None:
+    # "a" is on the playlist twice: only its older entry goes.
+    _items(tidal, ["a", "b", "c", "a", "d"])
+
+    removed = tidal.api(refresh_token="r").trim_playlist("pl", limit=3)
+
+    assert removed == 2
+    (call,) = tidal.calls("DELETE", "/playlists/pl/relationships/items")
+    assert _json(call)["data"] == [
+        {"id": "a", "type": "tracks", "meta": {"itemId": "e0"}},
+        {"id": "b", "type": "tracks", "meta": {"itemId": "e1"}},
+    ]
+
+
+def test_trim_within_the_limit_removes_nothing(tidal: Tidal) -> None:
+    _items(tidal, ["a", "b"])
+
+    assert tidal.api(refresh_token="r").trim_playlist("pl") == 0
+    assert tidal.calls("DELETE", "/playlists/pl/relationships/items") == []
+
+
+def test_trim_to_a_negative_limit_empties_the_playlist(tidal: Tidal) -> None:
+    _items(tidal, ["a", "b"])
+    assert tidal.api(refresh_token="r").trim_playlist("pl", limit=-1) == 2
+
+
 # --- Retries --------------------------------------------------------------------
 
 
