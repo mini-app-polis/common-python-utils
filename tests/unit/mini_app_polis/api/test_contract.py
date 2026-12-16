@@ -25,6 +25,8 @@ from mini_app_polis.api.contract import (
     PipelineEvaluationCreate,
     PipelineEvaluationItem,
     SetListItem,
+    TidalPlaylistIngest,
+    TidalPlaylistsIngest,
     TranscriptionRunRequest,
     WcsExtractionRawOutput,
     WcsSourceCreate,
@@ -994,3 +996,40 @@ def test_list_flags_raises_the_apis_error(monkeypatch: pytest.MonkeyPatch) -> No
         client.list_flags()
 
     assert raised.value.status_code == 500
+
+
+def test_tidal_playlists_post_to_their_route_with_dates_as_json(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, calls = _client(
+        monkeypatch, {"data": {"upserted": 1, "unchanged": 0}, "meta": _META}
+    )
+
+    out = client.ingest_tidal_playlists(
+        TidalPlaylistsIngest(
+            playlists=[
+                TidalPlaylistIngest(
+                    id="pl-1",
+                    name="2026-12-12 Social",
+                    url="https://tidal.com/playlist/pl-1",
+                    tracks_total=42,
+                    last_modified_at=dt.datetime(2026, 12, 12, 23, 0, tzinfo=dt.UTC),
+                    owner_id="123456",
+                )
+            ]
+        )
+    )
+
+    assert calls[0][:2] == ("POST", "/v1/tidal/playlists")
+    sent = calls[0][2]["playlists"][0]
+    assert sent["last_modified_at"] == "2026-12-12T23:00:00Z"
+    assert out.upserted == 1
+    assert ENDPOINTS_BY_NAME["ingest_tidal_playlists"].scope == "catalog.sets.write"
+
+
+def test_a_tidal_playlist_refuses_unknown_fields_and_negative_counts() -> None:
+    base = {"id": "p", "name": "n", "url": "u", "owner_id": "o"}
+    with pytest.raises(ValidationError):
+        TidalPlaylistIngest.model_validate({**base, "snapshot_id": "x"})
+    with pytest.raises(ValidationError):
+        TidalPlaylistIngest.model_validate({**base, "tracks_total": -1})

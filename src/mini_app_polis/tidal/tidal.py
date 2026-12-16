@@ -19,6 +19,7 @@ timeouts are retried, inside any run deadline
 
 from __future__ import annotations
 
+import datetime as dt
 import os
 import re
 import time
@@ -36,6 +37,7 @@ log = logger_mod.get_logger()
 
 TIDAL_API_URL = "https://openapi.tidal.com/v2"
 TIDAL_TOKEN_URL = "https://auth.tidal.com/v1/oauth2/token"
+TIDAL_PLAYLIST_URL = "https://tidal.com/playlist/"
 
 #: Per-request HTTP timeout (seconds) for every TIDAL call, token requests
 #: included.
@@ -86,10 +88,18 @@ class TidalTrack:
 
 @dataclass(frozen=True)
 class TidalPlaylist:
-    """One of the owner's playlists."""
+    """One of the owner's playlists, with what a snapshot of it records."""
 
     id: str
     name: str
+    public: bool = True
+    tracks_total: int = 0
+    last_modified_at: dt.datetime | None = None
+
+    @property
+    def url(self) -> str:
+        """The playlist's page on tidal.com."""
+        return f"{TIDAL_PLAYLIST_URL}{self.id}"
 
 
 @dataclass(frozen=True)
@@ -366,8 +376,16 @@ class TidalAPI:
         )
         return str(document["data"]["id"])
 
-    def find_playlist_by_name(self, name: str) -> TidalPlaylist | None:
-        """The owner's playlist named exactly ``name``, if there is one."""
+    def user_id(self) -> str:
+        """The TIDAL user id of the account the refresh token signs in as."""
+        document = self._api(
+            "GET", "/users/me", user=True, context="reading the owner's TIDAL user"
+        )
+        return str(document["data"]["id"])
+
+    def owned_playlists(self) -> list[TidalPlaylist]:
+        """Every playlist the owner's account owns, as TIDAL lists them."""
+        playlists: list[TidalPlaylist] = []
         for page in self._pages(
             "/playlists",
             user=True,
@@ -375,10 +393,21 @@ class TidalAPI:
             params={"filter[owners.id]": "me", "countryCode": self.country_code},
         ):
             for item in page.get("data") or []:
-                title = (item.get("attributes") or {}).get("name")
-                if title == name:
-                    return TidalPlaylist(id=str(item["id"]), name=title)
-        return None
+                attributes = item.get("attributes") or {}
+                playlists.append(
+                    TidalPlaylist(
+                        id=str(item["id"]),
+                        name=str(attributes.get("name") or ""),
+                        public=attributes.get("accessType", "PUBLIC") == "PUBLIC",
+                        tracks_total=int(attributes.get("numberOfItems") or 0),
+                        last_modified_at=_timestamp(attributes.get("lastModifiedAt")),
+                    )
+                )
+        return playlists
+
+    def find_playlist_by_name(self, name: str) -> TidalPlaylist | None:
+        """The owner's playlist named exactly ``name``, if there is one."""
+        return next((p for p in self.owned_playlists() if p.name == name), None)
 
     def playlist_items(self, playlist_id: str) -> list[TidalPlaylistItem]:
         """Every track on a playlist, in order, with its entry id."""
@@ -434,6 +463,16 @@ class TidalAPI:
                     ]
                 },
             )
+
+
+def _timestamp(value: Any) -> dt.datetime | None:
+    """An ISO 8601 time from TIDAL, or None when absent or unreadable."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
 
 
 def _token(body: dict[str, Any]) -> _Token:

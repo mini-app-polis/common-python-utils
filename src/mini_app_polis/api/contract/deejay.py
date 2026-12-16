@@ -133,6 +133,47 @@ class SpotifyPlaylistsIngestResponse(BaseModel):
     unchanged: int = Field(..., description="Semantic value for unchanged.")
 
 
+class TidalPlaylistIngest(BaseModel):
+    """One TIDAL playlist the owner's account holds, as the cog read it.
+
+    TIDAL has no snapshot id: ``last_modified_at`` (the playlist's
+    ``lastModifiedAt``) is what tells the API whether it changed.
+    """
+
+    id: str = Field(..., description="TIDAL playlist id.")
+    name: str = Field(..., description="Human-readable name.")
+    url: str = Field(..., description="The playlist's page on tidal.com.")
+    public: bool = Field(
+        default=True, description="Whether TIDAL's accessType is PUBLIC."
+    )
+    tracks_total: int = Field(
+        default=0, ge=0, description="Items in the playlist (numberOfItems)."
+    )
+    last_modified_at: dt.datetime | None = Field(
+        default=None, description="TIDAL's lastModifiedAt, for change detection."
+    )
+    owner_id: str = Field(..., description="TIDAL user id of the playlist's owner.")
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class TidalPlaylistsIngest(BaseModel):
+    """Batch payload for TIDAL playlist ingest."""
+
+    playlists: list[TidalPlaylistIngest] = Field(
+        ..., description="The playlists to store."
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class TidalPlaylistsIngestResponse(BaseModel):
+    """Ingest counters for TIDAL playlist upserts."""
+
+    upserted: int = Field(..., description="Playlists inserted or changed.")
+    unchanged: int = Field(..., description="Playlists already stored as sent.")
+
+
 class SetListItem(BaseModel):
     """One set as ``GET /v1/sets`` lists it.
 
