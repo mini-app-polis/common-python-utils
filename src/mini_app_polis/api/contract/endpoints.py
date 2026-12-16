@@ -32,6 +32,7 @@ from .deejay import (
     LivePlaysIngest,
     LivePlaysResponseData,
     SetListItem,
+    SetPublishing,
     SpotifyPlaylistsIngest,
     SpotifyPlaylistsIngestResponse,
     TidalPlaylistsIngest,
@@ -622,6 +623,14 @@ ENDPOINTS: tuple[Endpoint, ...] = (
         request=None,
         response=list[SetListItem],
         scope=None,
+    ),
+    Endpoint(
+        name="record_set_publishing",
+        method="POST",
+        path="/v1/sets/{set_id}/publishing",
+        request=SetPublishing,
+        response=SetListItem,
+        scope="catalog.sets.write",
     ),
     Endpoint(
         name="list_flags",

@@ -131,6 +131,7 @@ from .contract import (
     RotationRequestAccepted,
     SecretChange,
     SetListItem,
+    SetPublishing,
     SpotifyPlaylistsIngest,
     SpotifyPlaylistsIngestResponse,
     TaskCreateAccepted,
@@ -825,6 +826,20 @@ class KaianoApiClient:
                 "fill_up_catalog_entry",
                 payload,
                 path_params={"catalog_id": str(catalog_id)},
+            ),
+        )
+
+    def record_set_publishing(
+        self, set_id: str | uuid.UUID, payload: SetPublishing
+    ) -> SetListItem:
+        """``POST /v1/sets/{set_id}/publishing`` — where a set is published;
+        only the fields sent change. The set as it now stands."""
+        return cast(
+            SetListItem,
+            self._call(
+                "record_set_publishing",
+                payload,
+                path_params={"set_id": str(set_id)},
             ),
         )
 

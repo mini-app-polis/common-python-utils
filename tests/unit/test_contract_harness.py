@@ -7,6 +7,7 @@ every CI run.
 
 from __future__ import annotations
 
+import datetime as dt
 from collections import Counter
 from typing import Any
 
@@ -39,6 +40,7 @@ from mini_app_polis.api.contract import (
     ENDPOINTS,
     ENDPOINTS_BY_NAME,
     NotificationResult,
+    SetPublishing,
 )
 
 DEV_URL = "https://dev-api.kaianolevine.com"
@@ -243,7 +245,7 @@ def test_ledger_client_records_only_calls_that_validated(
 ) -> None:
     outcomes: list[Any] = ["ok", ValueError("response outside the contract")]
 
-    def fake_call(self, endpoint_name, body=None, params=None):  # noqa: ARG001
+    def fake_call(self, endpoint_name, body=None, params=None, path_params=None):  # noqa: ARG001
         outcome = outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -259,6 +261,26 @@ def test_ledger_client_records_only_calls_that_validated(
 
     assert ledger.hits == {"export_wcs_wiki"}
     assert client.machine_name == MACHINE_NAME
+
+
+def test_ledger_client_passes_path_parameters_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A route with ``{set_id}`` in its path reaches the API filled in."""
+    seen: list[Any] = []
+
+    def fake_call(self, endpoint_name, body=None, params=None, path_params=None):  # noqa: ARG001
+        seen.append((endpoint_name, path_params))
+        return "ok"
+
+    monkeypatch.setattr(KaianoApiClient, "_call", fake_call)
+    ledger = Ledger()
+    client = LedgerClient(ContractConfig(api_url=DEV_URL, api_key=DEV_KEY), ledger)
+
+    client.record_set_publishing("s1", SetPublishing(start_time=dt.time(20, 0)))
+
+    assert seen == [("record_set_publishing", {"set_id": "s1"})]
+    assert ledger.hits == {"record_set_publishing"}
 
 
 # ── The posted result ─────────────────────────────────────────────────────
