@@ -104,6 +104,11 @@ from .secret_rotations import (
     RotationRequestAccepted,
     SecretChange,
 )
+from .swingstation import (
+    SwingStationStatsIngest,
+    SwingStationStatsSnapshot,
+    SwingStationStatsStored,
+)
 from .tasks import (
     TaskCreateAccepted,
     TaskCreateRequest,
@@ -622,6 +627,22 @@ ENDPOINTS: tuple[Endpoint, ...] = (
         path="/v1/sets",
         request=None,
         response=list[SetListItem],
+        scope=None,
+    ),
+    Endpoint(
+        name="ingest_swingstation_stats",
+        method="POST",
+        path="/v1/swingstation/stats",
+        request=SwingStationStatsIngest,
+        response=SwingStationStatsStored,
+        scope="catalog.sets.write",
+    ),
+    Endpoint(
+        name="get_swingstation_stats",
+        method="GET",
+        path="/v1/swingstation/stats",
+        request=None,
+        response=SwingStationStatsSnapshot,
         scope=None,
     ),
     Endpoint(

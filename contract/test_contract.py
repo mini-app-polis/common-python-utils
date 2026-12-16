@@ -42,6 +42,9 @@ from mini_app_polis.api.contract import (
     SetPublishing,
     SpotifyPlaylistIngest,
     SpotifyPlaylistsIngest,
+    SwingStationStatsIngest,
+    SwingStationTopSong,
+    SwingStationTotals,
     TidalPlaylistIngest,
     TidalPlaylistsIngest,
     WcsTranscriptCreate,
@@ -220,6 +223,26 @@ def test_records_where_the_ingested_set_is_published(
     assert after.id == fixture.id
     assert after.spotify_playlist_id == FIXTURE
     assert after.start_time == dt.time(20, 0)
+
+
+def test_swingstation_stats_are_stored_and_read_back(
+    api: LedgerClient, unserved: dict[str, str]
+) -> None:
+    """music-history-cog stores a stats snapshot; the wcs site reads it."""
+    for name in ("ingest_swingstation_stats", "get_swingstation_stats"):
+        if name in unserved:
+            pytest.skip(unserved[name])
+
+    stored = api.ingest_swingstation_stats(
+        SwingStationStatsIngest(
+            totals=SwingStationTotals(plays=1),
+            top_songs=[SwingStationTopSong(song_id=FIXTURE, title=FIXTURE, plays=1)],
+        )
+    )
+    latest = api.get_swingstation_stats()
+
+    assert latest.captured_at == stored.captured_at
+    assert [s.song_id for s in latest.top_songs] == [FIXTURE]
 
 
 def test_looks_up_the_ingested_track_in_the_catalog(api: LedgerClient) -> None:

@@ -1207,3 +1207,21 @@ def test_call_with_retry_refuses_to_start_past_the_deadline(sp, frozen_clock):
     with run_deadline(0), pytest.raises(RunDeadlineReached):
         api._call_with_retry(lambda: calls.append(1), context="t")
     assert calls == []
+
+
+def test_update_playlist_description_changes_only_the_description(sp):
+    _, api, client, _, _ = sp
+
+    api.update_playlist_description("pl-9", "New description")
+
+    client.playlist_change_details.assert_called_once_with(
+        "pl-9", description="New description"
+    )
+
+
+def test_update_playlist_description_raises_when_spotify_refuses(sp):
+    _, api, client, _, _ = sp
+    client.playlist_change_details.side_effect = RuntimeError("refused")
+
+    with pytest.raises(RuntimeError):
+        api.update_playlist_description("pl-9", "New description")

@@ -26,6 +26,8 @@ from mini_app_polis.api.contract import (
     PipelineEvaluationItem,
     SetListItem,
     SetPublishing,
+    SwingStationStatsIngest,
+    SwingStationTotals,
     TidalPlaylistIngest,
     TidalPlaylistsIngest,
     TranscriptionRunRequest,
@@ -1076,3 +1078,28 @@ def test_set_publishing_posts_only_the_fields_sent(
 def test_set_publishing_refuses_unknown_fields() -> None:
     with pytest.raises(ValidationError):
         SetPublishing.model_validate({"tidal_playlist_id": "x"})
+
+
+def test_swingstation_stats_post_and_read_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, calls = _client(
+        monkeypatch,
+        {"data": {"captured_at": "2026-12-15T20:00:00Z"}, "meta": _META},
+    )
+
+    stored = client.ingest_swingstation_stats(
+        SwingStationStatsIngest(totals=SwingStationTotals(plays=7, followers=2))
+    )
+
+    assert calls[0][:2] == ("POST", "/v1/swingstation/stats")
+    assert calls[0][2] == {"totals": {"plays": 7, "followers": 2}}
+    assert stored.captured_at.year == 2026
+    assert ENDPOINTS_BY_NAME["get_swingstation_stats"].scope is None
+
+
+def test_swingstation_stats_refuse_unknown_fields_and_negative_counts() -> None:
+    with pytest.raises(ValidationError):
+        SwingStationTotals.model_validate({"plays": -1})
+    with pytest.raises(ValidationError):
+        SwingStationStatsIngest.model_validate({"totals": {}, "audience": {}})

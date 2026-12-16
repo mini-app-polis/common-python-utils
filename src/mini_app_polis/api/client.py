@@ -134,6 +134,9 @@ from .contract import (
     SetPublishing,
     SpotifyPlaylistsIngest,
     SpotifyPlaylistsIngestResponse,
+    SwingStationStatsIngest,
+    SwingStationStatsSnapshot,
+    SwingStationStatsStored,
     TaskCreateAccepted,
     TaskCreateRequest,
     TaskRequestMinted,
@@ -842,6 +845,19 @@ class KaianoApiClient:
                 path_params={"set_id": str(set_id)},
             ),
         )
+
+    def ingest_swingstation_stats(
+        self, payload: SwingStationStatsIngest
+    ) -> SwingStationStatsStored:
+        """``POST /v1/swingstation/stats`` — store a snapshot of the DJ's
+        SwingStation numbers."""
+        return cast(
+            SwingStationStatsStored, self._call("ingest_swingstation_stats", payload)
+        )
+
+    def get_swingstation_stats(self) -> SwingStationStatsSnapshot:
+        """``GET /v1/swingstation/stats`` — the latest snapshot."""
+        return cast(SwingStationStatsSnapshot, self._call("get_swingstation_stats"))
 
     def ingest(self, payload: IngestSet) -> IngestResponseData:
         """``POST /v1/ingest`` — one set and its tracks."""

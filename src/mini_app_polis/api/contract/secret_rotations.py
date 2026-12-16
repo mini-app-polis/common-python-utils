@@ -76,6 +76,13 @@ RotationKind = Literal[
 #: be known to someone else, so it is retired at once.
 RotationMode = Literal["routine", "compromised"]
 
+#: What a recorded event was: a rotation (``routine`` or ``compromised``), or
+#: ``issued``, a secret's first value being put in place. An issued value
+#: starts the secret's rotation cadence without counting as a rotation, and
+#: there is no old value to retire. Only an event can be ``issued``; a
+#: rotation is never requested in that mode.
+RotationEventMode = Literal["routine", "compromised", "issued"]
+
 #: The Doppler config the secret was rotated in.
 RotationConfig = Literal["prd", "dev"]
 
@@ -130,7 +137,7 @@ class _RotationEventFields(BaseModel):
     name: str = Field(..., min_length=1, max_length=128, pattern=_NAME)
     config: RotationConfig
     kind: RotationKind
-    mode: RotationMode
+    mode: RotationEventMode
     #: Who rotated it: the rotator for a scheduled rotation, or the person
     #: who asked for an on-demand one.
     actor: str = Field(..., min_length=1, max_length=254, pattern=_ACTOR)
@@ -164,6 +171,8 @@ class RotationEventCreate(_RotationEventFields):
             raise ValueError("a rotation that did not fail has no failure reason")
         if self.aws_key_last4 is not None and self.kind != "aws-access-key":
             raise ValueError(f"a {self.kind} rotation has no AWS key id")
+        if self.mode == "issued" and self.retired is not None:
+            raise ValueError("an issued value has no old value to retire")
         if self.retired is not None and self.retired < self.minted:
             raise ValueError("the old value is retired after the new one is minted")
         return self

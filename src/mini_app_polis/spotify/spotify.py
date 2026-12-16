@@ -327,6 +327,14 @@ class SpotifyAPI:
             log.error(f"❌ Failed to create playlist '{name}': {e}")
             return None
 
+    def update_playlist_description(self, playlist_id: str, description: str) -> None:
+        """Set a playlist's description. Raises if Spotify refuses."""
+        sp = self.client
+        self._call_with_retry(
+            lambda: sp.playlist_change_details(playlist_id, description=description),
+            context=f"updating the description of playlist {playlist_id}",
+        )
+
     def add_tracks_to_specific_playlist(
         self, playlist_id: str, uris: list[str], allowDuplicates: bool = False
     ) -> None:
