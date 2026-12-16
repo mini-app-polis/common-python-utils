@@ -30,6 +30,8 @@ from mini_app_polis.api.contract import (
     SwingStationTotals,
     TidalPlaylistIngest,
     TidalPlaylistsIngest,
+    TranscriptionClaimRelease,
+    TranscriptionClaimReleased,
     TranscriptionRunRequest,
     WcsExtractionRawOutput,
     WcsSourceCreate,
@@ -1103,3 +1105,47 @@ def test_swingstation_stats_refuse_unknown_fields_and_negative_counts() -> None:
         SwingStationTotals.model_validate({"plays": -1})
     with pytest.raises(ValidationError):
         SwingStationStatsIngest.model_validate({"totals": {}, "audience": {}})
+
+
+# ── Transcription claims ─────────────────────────────────────────────────────
+
+
+def test_releasing_a_transcription_claim_posts_the_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answer = {"mode": "wcs-transcripts", "drive_file_id": "f1", "released": True}
+    client, calls = _client(monkeypatch, {"data": answer, "meta": _META})
+
+    out = client.release_transcription_claim(
+        TranscriptionClaimRelease(mode="wcs-transcripts", drive_file_id="f1")
+    )
+
+    assert calls == [
+        (
+            "POST",
+            "/v1/transcription/runs/claims/release",
+            {"mode": "wcs-transcripts", "drive_file_id": "f1"},
+        )
+    ]
+    assert isinstance(out, TranscriptionClaimReleased)
+    assert out.released is True
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"mode": "voicenotes-cleanup", "drive_file_id": "f1"},
+        {"mode": "wcs-transcripts"},
+        {"mode": "wcs-transcripts", "drive_file_id": ""},
+        {"mode": "wcs-transcripts", "drive_file_id": "f1", "extra": 1},
+    ],
+)
+def test_a_claim_release_names_one_file_of_a_file_mode(kwargs: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        TranscriptionClaimRelease(**kwargs)
+
+
+def test_the_claim_release_is_its_own_scope() -> None:
+    endpoint = ENDPOINTS_BY_NAME["release_transcription_claim"]
+    assert endpoint.scope == "transcription.claims.release"
+    assert endpoint.scope != ENDPOINTS_BY_NAME["request_transcription_run"].scope

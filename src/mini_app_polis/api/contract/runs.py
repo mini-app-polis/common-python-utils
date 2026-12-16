@@ -1,7 +1,11 @@
-"""Contract for the run requests watcher-cog makes.
+"""Contract for the run requests watcher-cog makes, and their claims.
 
 ``POST /v1/deejay/runs`` and ``POST /v1/transcription/runs``. Both answer 202
 when they enqueue and 200 when the request is deduplicated, with the same body.
+
+``POST /v1/transcription/runs/claims/release`` is transcription-cog's: once
+it has moved a file out of its inbox, the file's claim has nothing left to
+guard, and a file that comes back is new work.
 """
 
 from __future__ import annotations
@@ -167,5 +171,38 @@ class TranscriptionRunAccepted(BaseModel):
             "Nothing was enqueued because every file named is already "
             "claimed by an earlier request. ``message_id`` is that "
             "request's job, when it has reached the queue."
+        ),
+    )
+
+
+class TranscriptionClaimRelease(BaseModel):
+    """Give back the claim on one file that has left its inbox.
+
+    Sent by transcription-cog after it moves a file out of the folder
+    watcher watches. Without it the claim holds for its whole window, so a
+    file moved back in (renamed by hand, say) waits hours to be processed.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["wcs-transcripts", "voicenotes"] = Field(
+        ...,
+        description="The pipeline whose inbox the file left.",
+    )
+    drive_file_id: str = Field(
+        ..., min_length=1, max_length=256, description="The Drive file."
+    )
+
+
+class TranscriptionClaimReleased(BaseModel):
+    """What releasing a claim came to."""
+
+    mode: str = Field(..., description="The pipeline named.")
+    drive_file_id: str = Field(..., description="The file named.")
+    released: bool = Field(
+        ...,
+        description=(
+            "A claim was held and is now gone. False when there was none, "
+            "which is not an error: releasing twice is the same as once."
         ),
     )

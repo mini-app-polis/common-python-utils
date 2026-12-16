@@ -63,6 +63,10 @@ NOT_EXERCISED: dict[str, str] = {
         "development has no queues: transcription-dev-jobs is not "
         "provisioned, so the API cannot enqueue the job"
     ),
+    "release_transcription_claim": (
+        "the contract-suite machine holds no transcription.claims.release "
+        "scope; releasing a claim is transcription-cog's alone"
+    ),
     "request_task": (
         "development has no queues: task-manager-dev-jobs.fifo is not "
         "provisioned, so the API cannot enqueue the job"
