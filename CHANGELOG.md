@@ -1,3 +1,10 @@
+# [9.22.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.21.0...v9.22.0) (2026-12-16)
+
+
+### Features
+
+* **tidal:** trim a playlist to its newest tracks ([45613fe](https://github.com/mini-app-polis/common-python-utils/commit/45613fec7627257fa48d3d868aaef0557c5d0767))
+
 # [9.21.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.20.0...v9.21.0) (2026-12-16)
 
 
