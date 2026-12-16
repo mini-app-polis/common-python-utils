@@ -146,6 +146,8 @@ from .contract import (
     TaskSweepRequest,
     TidalPlaylistsIngest,
     TidalPlaylistsIngestResponse,
+    TranscriptionClaimRelease,
+    TranscriptionClaimReleased,
     TranscriptionRunAccepted,
     TranscriptionRunRequest,
     WcsSourceCreate,
@@ -996,6 +998,19 @@ class KaianoApiClient:
         return cast(
             TranscriptionRunAccepted,
             self._call("request_transcription_run", payload),
+        )
+
+    def release_transcription_claim(
+        self, payload: TranscriptionClaimRelease
+    ) -> TranscriptionClaimReleased:
+        """``POST /v1/transcription/runs/claims/release`` — give back a file's claim.
+
+        For transcription-cog, once it has moved the file out of its inbox.
+        ``released`` is False when no claim was held; that is not an error.
+        """
+        return cast(
+            TranscriptionClaimReleased,
+            self._call("release_transcription_claim", payload),
         )
 
     def request_task(self, payload: TaskCreateRequest) -> TaskCreateAccepted:

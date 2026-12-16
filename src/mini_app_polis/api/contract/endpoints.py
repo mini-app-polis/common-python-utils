@@ -88,6 +88,8 @@ from .refinings import (
 from .runs import (
     DeejayRunAccepted,
     DeejayRunRequest,
+    TranscriptionClaimRelease,
+    TranscriptionClaimReleased,
     TranscriptionRunAccepted,
     TranscriptionRunRequest,
 )
@@ -458,6 +460,16 @@ ENDPOINTS: tuple[Endpoint, ...] = (
         request=TranscriptionRunRequest,
         response=TranscriptionRunAccepted,
         scope="transcription.runs.create",
+    ),
+    # transcription-cog, once it has moved a file out of its inbox: the
+    # file's claim is given back, so a file moved back in is new work.
+    Endpoint(
+        name="release_transcription_claim",
+        method="POST",
+        path="/v1/transcription/runs/claims/release",
+        request=TranscriptionClaimRelease,
+        response=TranscriptionClaimReleased,
+        scope="transcription.claims.release",
     ),
     Endpoint(
         name="request_task",

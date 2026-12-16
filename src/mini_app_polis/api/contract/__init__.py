@@ -160,6 +160,8 @@ from .runs import (
     DeejayRunAccepted,
     DeejayRunRequest,
     DriveFileRef,
+    TranscriptionClaimRelease,
+    TranscriptionClaimReleased,
     TranscriptionRunAccepted,
     TranscriptionRunRequest,
 )
@@ -447,6 +449,8 @@ __all__ = [
     "TaskSweepRequest",
     "TaskUpdateMessage",
     "TaskUpdateRequest",
+    "TranscriptionClaimRelease",
+    "TranscriptionClaimReleased",
     "TranscriptionRunAccepted",
     "TranscriptionRunMessage",
     "TranscriptionRunPayload",
