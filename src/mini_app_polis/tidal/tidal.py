@@ -444,14 +444,29 @@ class TidalAPI:
 
     def clear_playlist(self, playlist_id: str) -> None:
         """Remove every track from a playlist."""
+        self._remove_items(playlist_id, self.playlist_items(playlist_id))
+
+    def trim_playlist(self, playlist_id: str, limit: int = 200) -> int:
+        """Remove the oldest tracks until at most ``limit`` remain; how many
+        were removed.
+
+        Tracks are added at the end, so the oldest are first. Removal names
+        each entry's own id, so a track that is on the playlist twice keeps
+        its newer copy.
+        """
         items = self.playlist_items(playlist_id)
+        excess = items[: max(len(items) - max(limit, 0), 0)]
+        self._remove_items(playlist_id, excess)
+        return len(excess)
+
+    def _remove_items(self, playlist_id: str, items: list[TidalPlaylistItem]) -> None:
         for start in range(0, len(items), ITEMS_PER_REQUEST):
             batch = items[start : start + ITEMS_PER_REQUEST]
             self._api(
                 "DELETE",
                 f"/playlists/{playlist_id}/relationships/items",
                 user=True,
-                context="clearing a TIDAL playlist",
+                context="removing tracks from a TIDAL playlist",
                 body={
                     "data": [
                         {
