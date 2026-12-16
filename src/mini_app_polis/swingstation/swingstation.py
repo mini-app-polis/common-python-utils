@@ -162,7 +162,7 @@ class SwingStationAPI:
         """A client from ``SWINGSTATION_API_KEY``; None, with a warning, when
         it is unset, so the caller skips SwingStation."""
         if missing_swingstation_key():
-            log.warning("%s not set: skipping SwingStation.", API_KEY_ENV)
+            log.warning("SwingStation API key not set: skipping SwingStation.")
             return None
         return cls(os.environ[API_KEY_ENV].strip())
 
