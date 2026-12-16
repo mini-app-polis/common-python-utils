@@ -39,6 +39,7 @@ from mini_app_polis.api.contract import (
     NotifyRequest,
     PipelineEvaluationCreate,
     PipelineEvaluationItem,
+    SetPublishing,
     SpotifyPlaylistIngest,
     SpotifyPlaylistsIngest,
     TidalPlaylistIngest,
@@ -193,6 +194,28 @@ def test_lists_the_ingested_set_by_source_file(api: LedgerClient) -> None:
     listed = api.list_sets(date_from=FIXTURE_DATE, date_to=FIXTURE_DATE, limit=200)
 
     assert f"{FIXTURE}.csv" in {item.source_file for item in listed}
+
+
+def test_records_where_the_ingested_set_is_published(api: LedgerClient) -> None:
+    """music-history-cog records each set's playlist, start time and
+    SwingStation link; only the fields sent change."""
+    listed = api.list_sets(date_from=FIXTURE_DATE, date_to=FIXTURE_DATE, limit=200)
+    fixture = next(item for item in listed if item.source_file == f"{FIXTURE}.csv")
+
+    api.record_set_publishing(
+        fixture.id,
+        SetPublishing(
+            spotify_playlist_id=FIXTURE,
+            spotify_playlist_url=f"https://open.spotify.com/playlist/{FIXTURE}",
+        ),
+    )
+    after = api.record_set_publishing(
+        fixture.id, SetPublishing(start_time=dt.time(20, 0))
+    )
+
+    assert after.id == fixture.id
+    assert after.spotify_playlist_id == FIXTURE
+    assert after.start_time == dt.time(20, 0)
 
 
 def test_looks_up_the_ingested_track_in_the_catalog(api: LedgerClient) -> None:

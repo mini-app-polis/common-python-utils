@@ -190,6 +190,48 @@ class SetListItem(BaseModel):
         default=None, description="Source file the set was ingested from."
     )
     track_count: int = Field(default=0, description="Number of tracks in the set.")
+    spotify_playlist_id: str | None = Field(
+        default=None, description="The set's Spotify playlist id, once published."
+    )
+    spotify_playlist_url: str | None = Field(
+        default=None, description="The set's Spotify playlist URL, once published."
+    )
+    start_time: dt.time | None = Field(
+        default=None,
+        description="When the set started, as music-history-cog resolved it.",
+    )
+    swingstation_set_id: str | None = Field(
+        default=None, description="The set's id on SwingStation, once published."
+    )
+    swingstation_url: str | None = Field(
+        default=None, description="The set's page on SwingStation, once published."
+    )
+
+
+class SetPublishing(BaseModel):
+    """Where a set has been published, as music-history-cog records it.
+
+    Every field is optional, and only the fields sent are changed: a call
+    that records the SwingStation link leaves the playlist alone.
+    """
+
+    spotify_playlist_id: str | None = Field(
+        default=None, description="The set's Spotify playlist id."
+    )
+    spotify_playlist_url: str | None = Field(
+        default=None, description="The set's Spotify playlist URL."
+    )
+    start_time: dt.time | None = Field(
+        default=None, description="When the set started (local time)."
+    )
+    swingstation_set_id: str | None = Field(
+        default=None, description="The set's id on SwingStation."
+    )
+    swingstation_url: str | None = Field(
+        default=None, description="The set's page on SwingStation."
+    )
+
+    model_config = ConfigDict(extra="forbid")
 
 
 #: The most tracks one catalog lookup takes.

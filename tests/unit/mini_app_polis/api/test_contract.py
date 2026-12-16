@@ -25,6 +25,7 @@ from mini_app_polis.api.contract import (
     PipelineEvaluationCreate,
     PipelineEvaluationItem,
     SetListItem,
+    SetPublishing,
     TidalPlaylistIngest,
     TidalPlaylistsIngest,
     TranscriptionRunRequest,
@@ -1033,3 +1034,45 @@ def test_a_tidal_playlist_refuses_unknown_fields_and_negative_counts() -> None:
         TidalPlaylistIngest.model_validate({**base, "snapshot_id": "x"})
     with pytest.raises(ValidationError):
         TidalPlaylistIngest.model_validate({**base, "tracks_total": -1})
+
+
+def test_set_publishing_posts_only_the_fields_sent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    set_id = uuid.uuid4()
+    client, calls = _client(
+        monkeypatch,
+        {
+            "data": {
+                "id": str(set_id),
+                "set_date": "2026-12-12",
+                "year": 2026,
+                "venue": "Social",
+                "start_time": "20:30:00",
+                "swingstation_url": "https://www.swingstation.app/sets/s1",
+            },
+            "meta": _META,
+        },
+    )
+
+    out = client.record_set_publishing(
+        set_id,
+        SetPublishing(
+            start_time=dt.time(20, 30),
+            swingstation_url="https://www.swingstation.app/sets/s1",
+        ),
+    )
+
+    assert calls[0][:2] == ("POST", f"/v1/sets/{set_id}/publishing")
+    assert calls[0][2] == {
+        "start_time": "20:30:00",
+        "swingstation_url": "https://www.swingstation.app/sets/s1",
+    }
+    assert out.start_time == dt.time(20, 30)
+    assert out.spotify_playlist_id is None
+    assert ENDPOINTS_BY_NAME["record_set_publishing"].scope == "catalog.sets.write"
+
+
+def test_set_publishing_refuses_unknown_fields() -> None:
+    with pytest.raises(ValidationError):
+        SetPublishing.model_validate({"tidal_playlist_id": "x"})
