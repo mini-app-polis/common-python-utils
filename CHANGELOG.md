@@ -1,3 +1,15 @@
+# [9.23.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.22.0...v9.23.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **contract:** pass path parameters through the recording client, and skip set publishing until the dev API serves it ([f5dbe17](https://github.com/mini-app-polis/common-python-utils/commit/f5dbe1772aa3523777a95ad34f7f439db586e93e))
+
+
+### Features
+
+* **api:** record where a set is published (Spotify playlist, start time, SwingStation) ([4cf7f04](https://github.com/mini-app-polis/common-python-utils/commit/4cf7f04ba0bf70d79f5ec174053f6138549441a4))
+
 # [9.22.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.21.0...v9.22.0) (2026-12-16)
 
 
