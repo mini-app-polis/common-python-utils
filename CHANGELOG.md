@@ -1,3 +1,10 @@
+# [9.25.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.24.0...v9.25.0) (2026-12-16)
+
+
+### Features
+
+* **api:** release a transcription file's dispatch claim ([456f697](https://github.com/mini-app-polis/common-python-utils/commit/456f6972b79f26993a533b98a83775437a77e567))
+
 # [9.24.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.23.0...v9.24.0) (2026-12-16)
 
 
