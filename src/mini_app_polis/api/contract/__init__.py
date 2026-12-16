@@ -185,6 +185,14 @@ from .secret_rotations import (
     SecretChange,
     SecretChangeKind,
 )
+from .swingstation import (
+    SwingStationSetStats,
+    SwingStationStatsIngest,
+    SwingStationStatsSnapshot,
+    SwingStationStatsStored,
+    SwingStationTopSong,
+    SwingStationTotals,
+)
 from .task_ids import (
     TASK_ID_PATTERN,
     is_minted_id,
@@ -364,6 +372,12 @@ __all__ = [
     "SecretChangeKind",
     "SetListItem",
     "SetPublishing",
+    "SwingStationSetStats",
+    "SwingStationStatsIngest",
+    "SwingStationStatsSnapshot",
+    "SwingStationStatsStored",
+    "SwingStationTopSong",
+    "SwingStationTotals",
     "CATALOG_LOOKUP_MAX_TRACKS",
     "CatalogLibrary",
     "CatalogLookupRequest",
