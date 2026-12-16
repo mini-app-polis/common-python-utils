@@ -1,3 +1,11 @@
+# [9.21.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.20.0...v9.21.0) (2026-12-16)
+
+
+### Features
+
+* **api:** add the TIDAL playlist ingest contract and client method ([2ac672a](https://github.com/mini-app-polis/common-python-utils/commit/2ac672ab580d112d5ed32a53ef20f025d989a18b))
+* **tidal:** list the owner's playlists with snapshot fields, and read the owner's user id ([cdd85c0](https://github.com/mini-app-polis/common-python-utils/commit/cdd85c0da6b636507841e9c54c3f12562448f1ef))
+
 # [9.20.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.19.0...v9.20.0) (2026-12-15)
 
 
