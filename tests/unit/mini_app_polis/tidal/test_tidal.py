@@ -127,13 +127,23 @@ def test_from_env_reads_the_credentials_and_the_owners_token(
 def test_search_uses_an_app_token_and_reads_the_included_tracks(tidal: Tidal) -> None:
     tidal.route(
         "GET",
-        "/searchResults/Cara Smith Song/relationships/tracks",
+        "/searchResults",
         httpx.Response(
             200,
             json={
                 "data": [
-                    {"id": "11", "type": "tracks"},
-                    {"id": "12", "type": "tracks"},
+                    {
+                        "id": "Cara Smith Song",
+                        "type": "searchResults",
+                        "relationships": {
+                            "tracks": {
+                                "data": [
+                                    {"id": "11", "type": "tracks"},
+                                    {"id": "12", "type": "tracks"},
+                                ]
+                            }
+                        },
+                    }
                 ],
                 "included": [
                     {
@@ -160,12 +170,10 @@ def test_search_uses_an_app_token_and_reads_the_included_tracks(tidal: Tidal) ->
         TidalTrack("11", "Song", "Radio Edit", 178.0, "USABC1234567"),
         TidalTrack("12", "Song (Live)", None, None, None),
     ]
-    (search,) = tidal.calls(
-        "GET", "/searchResults/Cara Smith Song/relationships/tracks"
-    )
-    assert "Cara%20Smith%20Song" in search.url.raw_path.decode()
+    (search,) = tidal.calls("GET", "/searchResults")
     assert (
-        search.url.params["countryCode"] == "US"
+        search.url.params["filter[query]"] == "Cara Smith Song"
+        and search.url.params["countryCode"] == "US"
         and search.url.params["include"] == "tracks"
     )
     assert search.headers["Authorization"] == "Bearer client_credentials-token"
@@ -178,6 +186,37 @@ def test_search_uses_an_app_token_and_reads_the_included_tracks(tidal: Tidal) ->
     ]
 
 
+def test_search_reads_a_single_search_result_as_well(tidal: Tidal) -> None:
+    tidal.route(
+        "GET",
+        "/searchResults",
+        httpx.Response(
+            200,
+            json={
+                "data": {
+                    "id": "a",
+                    "type": "searchResults",
+                    "relationships": {
+                        "tracks": {"data": [{"id": "7", "type": "tracks"}]}
+                    },
+                },
+                "included": [
+                    {"id": "7", "type": "tracks", "attributes": {"title": "A"}}
+                ],
+            },
+        ),
+    )
+    assert tidal.api().search_tracks("a") == [TidalTrack("7", "A", None, None, None)]
+
+
+def test_search_never_puts_the_query_in_the_path(tidal: Tidal) -> None:
+    # TIDAL refuses the query as a resource id (400, Invalid resource ID).
+    tidal.route("GET", "/searchResults", httpx.Response(200, json={"data": []}))
+    tidal.api().search_tracks("Lost In Space")
+    (search,) = tidal.calls("GET", "/searchResults")
+    assert search.url.path == "/v2/searchResults"
+
+
 def test_an_empty_search_asks_tidal_nothing(tidal: Tidal) -> None:
     assert tidal.api().search_tracks("  ") == []
     assert tidal.requests == []
@@ -186,7 +225,7 @@ def test_an_empty_search_asks_tidal_nothing(tidal: Tidal) -> None:
 def test_the_app_token_is_reused_until_it_nears_expiry(tidal: Tidal) -> None:
     tidal.route(
         "GET",
-        "/searchResults/a/relationships/tracks",
+        "/searchResults",
         lambda _r: httpx.Response(200, json={"data": []}),
     )
     api = tidal.api()
@@ -414,7 +453,7 @@ def test_429_waits_its_retry_after_and_5xx_backs_off(
 ) -> None:
     tidal.route(
         "GET",
-        "/searchResults/a/relationships/tracks",
+        "/searchResults",
         httpx.Response(429, headers={"Retry-After": "3"}),
         httpx.Response(503),
         httpx.Response(200, json={"data": []}),
@@ -426,7 +465,7 @@ def test_429_waits_its_retry_after_and_5xx_backs_off(
 def test_errors_that_outlast_the_retries_raise(tidal: Tidal) -> None:
     tidal.route(
         "GET",
-        "/searchResults/a/relationships/tracks",
+        "/searchResults",
         *[httpx.Response(500) for _ in range(3)],
     )
     with pytest.raises(httpx.HTTPStatusError):
@@ -437,7 +476,7 @@ def test_a_timeout_is_retried_then_raised(tidal: Tidal, no_sleep: list[float]) -
     def timeout(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("slow", request=request)
 
-    tidal.route("GET", "/searchResults/a/relationships/tracks", timeout)
+    tidal.route("GET", "/searchResults", timeout)
     with pytest.raises(httpx.ReadTimeout):
         tidal.api().search_tracks("a")
     assert no_sleep == [2.0, 4.0]
@@ -448,7 +487,7 @@ def test_no_retry_wait_crosses_the_run_deadline(
 ) -> None:
     tidal.route(
         "GET",
-        "/searchResults/a/relationships/tracks",
+        "/searchResults",
         httpx.Response(429, headers={"Retry-After": "120"}),
     )
     api = tidal.api()
