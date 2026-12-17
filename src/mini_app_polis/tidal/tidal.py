@@ -26,7 +26,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote, urljoin
+from urllib.parse import urljoin
 
 import httpx
 
@@ -109,6 +109,25 @@ class TidalPlaylistItem:
 
     track_id: str
     item_id: str
+
+
+def _search_track_refs(data: Any) -> list[dict[str, Any]]:
+    """The track references of a search result: its ``tracks``
+    relationship, whether TIDAL answers with the result or a list of one."""
+    results = data if isinstance(data, list) else [data] if data else []
+    refs: list[dict[str, Any]] = []
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        tracks = ((result.get("relationships") or {}).get("tracks") or {}).get(
+            "data"
+        ) or []
+        refs.extend(
+            ref
+            for ref in tracks
+            if isinstance(ref, dict) and ref.get("type") == "tracks"
+        )
+    return refs
 
 
 def duration_seconds(value: str | None) -> float | None:
@@ -325,15 +344,26 @@ class TidalAPI:
     # --- Public facade methods ------------------------------------------------
 
     def search_tracks(self, query: str) -> list[TidalTrack]:
-        """The first page of tracks TIDAL finds for ``query``, best first."""
+        """The first page of tracks TIDAL finds for ``query``, best first.
+
+        TIDAL takes the query as ``filter[query]`` on ``/searchResults``; the
+        older form, the query as the path's resource id, is refused as an
+        invalid resource ID. The tracks are the search result's ``tracks``
+        relationship, in TIDAL's order, with their attributes in
+        ``included``.
+        """
         if not query.strip():
             return []
         document = self._api(
             "GET",
-            f"/searchResults/{quote(query.strip(), safe='')}/relationships/tracks",
+            "/searchResults",
             user=False,
             context="searching TIDAL",
-            params={"countryCode": self.country_code, "include": "tracks"},
+            params={
+                "filter[query]": query.strip(),
+                "countryCode": self.country_code,
+                "include": "tracks",
+            },
         )
         included = {
             item["id"]: item.get("attributes") or {}
@@ -341,7 +371,7 @@ class TidalAPI:
             if item.get("type") == "tracks"
         }
         tracks: list[TidalTrack] = []
-        for ref in document.get("data") or []:
+        for ref in _search_track_refs(document.get("data")):
             attributes = included.get(ref.get("id"), {})
             tracks.append(
                 TidalTrack(
