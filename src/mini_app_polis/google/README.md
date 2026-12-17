@@ -35,12 +35,13 @@ google/
 ├── sheets_formatting.py # SheetsFormatter (SheetsFacade.formatter)
 ├── drive.py             # DriveFacade
 ├── calendar.py          # CalendarFacade (read-only events)
+├── places.py            # PlacesFacade (a named place's city and country)
 ├── types.py             # small dataclasses (e.g. DriveFile)
 └── errors.py            # custom exceptions
 ```
 
 ### Public vs Private
-- **Public API:** `GoogleAPI`, `SheetsFacade`, `DriveFacade`, `CalendarFacade`
+- **Public API:** `GoogleAPI`, `SheetsFacade`, `DriveFacade`, `CalendarFacade`, `PlacesFacade`
 - **Private internals:** `_auth.py`, `_retry.py`
 
 Callers should treat anything prefixed with `_` as internal and unstable.
@@ -289,3 +290,22 @@ events = CalendarFacade.from_env().list_events(start, end)  # aware datetimes
 Each `CalendarEvent` has `id`, `summary`, `start`, `end`, `all_day`,
 `location` and `description`. Recurring events are expanded into their
 occurrences; cancelled occurrences are left out.
+
+---
+
+## 📍 Places
+
+`PlacesFacade` finds a named place's city and country with the Places API
+(New) text search, as the service account with the cloud-platform scope.
+A calendar event's location is often just the name of a place picked from
+Maps; this turns that name into an address. The Places API must be enabled,
+with billing, in the service account's project.
+
+```python
+from mini_app_polis.google import PlacesFacade
+
+place = PlacesFacade.from_env().address("Hyatt Regency Dulles")
+# PlaceAddress(city="Herndon", region="VA", country="US"), or None
+```
+
+Only `places.addressComponents` is asked for. A failed request raises.
