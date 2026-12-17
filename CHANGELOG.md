@@ -1,3 +1,10 @@
+# [9.26.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.25.1...v9.26.0) (2026-12-17)
+
+
+### Features
+
+* **google:** look up a named place's city and country with the Places API ([e9d9677](https://github.com/mini-app-polis/common-python-utils/commit/e9d9677ab7364871951f929afc6ac9b2a64aefe1))
+
 ## [9.25.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.25.0...v9.25.1) (2026-12-17)
 
 
