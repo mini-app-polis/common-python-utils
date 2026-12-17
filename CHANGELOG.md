@@ -1,3 +1,10 @@
+## [9.25.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.25.0...v9.25.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **tidal:** search with filter[query] on /searchResults, as TIDAL now requires ([37f069c](https://github.com/mini-app-polis/common-python-utils/commit/37f069c92f58301b92e5b55a94f3467ecbb6d019))
+
 # [9.25.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.24.0...v9.25.0) (2026-12-16)
 
 
