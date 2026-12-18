@@ -1,3 +1,10 @@
+# [9.27.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.26.0...v9.27.0) (2026-12-18)
+
+
+### Features
+
+* **tidal:** pace TIDAL requests at least 0.5s apart to stay under the rate limit ([3874a22](https://github.com/mini-app-polis/common-python-utils/commit/3874a22bb05080b67e9c39b6d0f7d559daecf967))
+
 # [9.26.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.25.1...v9.26.0) (2026-12-17)
 
 
