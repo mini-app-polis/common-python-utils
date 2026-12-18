@@ -12,9 +12,11 @@ Two tokens, as TIDAL hands them out (auth.tidal.com):
 
 A refused refresh token (``invalid_grant``) raises :class:`TidalTokenExpired`
 and is not retried, as Spotify's does. Every request is bounded by
-``TIDAL_REQUEST_TIMEOUT_SECONDS``; 429s honour ``Retry-After`` and 5xx and
-timeouts are retried, inside any run deadline
-(:mod:`mini_app_polis.deadline`).
+``TIDAL_REQUEST_TIMEOUT_SECONDS`` and paced at least
+``TIDAL_MIN_REQUEST_INTERVAL_SECONDS`` after the one before, so a run of
+reads and writes stays under TIDAL's rate limit rather than leaning on
+retries; 429s still honour ``Retry-After`` and 5xx and timeouts are retried,
+inside any run deadline (:mod:`mini_app_polis.deadline`).
 """
 
 from __future__ import annotations
@@ -42,6 +44,11 @@ TIDAL_PLAYLIST_URL = "https://tidal.com/playlist/"
 #: Per-request HTTP timeout (seconds) for every TIDAL call, token requests
 #: included.
 TIDAL_REQUEST_TIMEOUT_SECONDS: float = 10
+
+#: The least time (seconds) between the starts of two TIDAL requests from
+#: one client, retries included. TIDAL answers 429 to a few requests in
+#: quick succession; spacing them avoids that.
+TIDAL_MIN_REQUEST_INTERVAL_SECONDS: float = 0.5
 
 #: The country catalog searches and playlist reads use, unless
 #: ``TIDAL_COUNTRY_CODE`` says otherwise.
@@ -170,6 +177,7 @@ class TidalAPI:
         refresh_token: str | None = None,
         country_code: str = DEFAULT_COUNTRY_CODE,
         http: httpx.Client | None = None,
+        min_interval: float = TIDAL_MIN_REQUEST_INTERVAL_SECONDS,
     ) -> None:
         self._client_id = client_id
         self._client_secret = client_secret
@@ -178,6 +186,8 @@ class TidalAPI:
         self._http = http or httpx.Client(timeout=TIDAL_REQUEST_TIMEOUT_SECONDS)
         self._app_token: _Token | None = None
         self._user_token: _Token | None = None
+        self._min_interval = max(min_interval, 0.0)
+        self._last_request: float | None = None
 
     @classmethod
     def from_env(cls) -> TidalAPI | None:
@@ -254,13 +264,26 @@ class TidalAPI:
 
     # --- Requests -----------------------------------------------------------
 
+    def _pace(self) -> None:
+        """Wait until the minimum interval since the last request has passed."""
+        now = time.monotonic()
+        if self._last_request is not None:
+            wait = self._last_request + self._min_interval - now
+            if wait > 0:
+                time.sleep(wait)
+                now = time.monotonic()
+        self._last_request = now
+
     def _send(self, request: Any, *, context: str) -> httpx.Response:
         """Send with retries: 429 after its Retry-After, 5xx and timeouts
-        after a backoff, never past a run deadline."""
+        after a backoff, never past a run deadline. Every attempt is paced
+        (:meth:`_pace`)."""
         last_error: BaseException | None = None
         try:
             for attempt in range(1, _MAX_ATTEMPTS + 1):
                 _ensure_time_left(context, last_error)
+                if self._min_interval:
+                    self._pace()
                 try:
                     response: httpx.Response = request()
                 except httpx.TimeoutException as exc:
