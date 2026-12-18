@@ -812,6 +812,26 @@ BREAKING CHANGE: description of what changed and why it breaks
 
 The footer format (`BREAKING CHANGE:` in the body) is the more battle-tested path across different versions of semantic-release. `feat!` should work per spec but has been known to behave inconsistently depending on plugin versions. Document both and lean on the footer.
 
+## Testing a change before it is released
+
+A change here can be used from another repository as soon as it is on this
+repository's `dev`, with no release in between. On the consumer's `dev` only,
+add a source to its `pyproject.toml`, leaving its dependency on
+`miniapppolis-common-utils` (extras and range) as it is:
+
+```toml
+[tool.uv.sources]
+miniapppolis-common-utils = { git = "https://github.com/mini-app-polis/common-python-utils", branch = "dev" }
+```
+
+Then run `uv lock`, and `uv lock --upgrade-package miniapppolis-common-utils` to pick up each
+later commit here. When the change is released, remove the entry and run
+`uv lock` again so the consumer is back on PyPI.
+
+The consumer's `main`, and its promote pull request into `main`, refuse a
+`uv.lock` that takes this library from git, so an entry left in stops the
+promotion before an unreleased library reaches production.
+
 ---
 
 ## Import Namespace
