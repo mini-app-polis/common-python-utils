@@ -62,6 +62,8 @@ class Tidal:
         return answer(request) if callable(answer) else answer.pop(0)
 
     def api(self, **kwargs: Any) -> TidalAPI:
+        # Unpaced unless a test asks: pacing would add waits every test sees.
+        kwargs.setdefault("min_interval", 0)
         return TidalAPI(
             "client-id",
             "client-secret",
@@ -494,6 +496,56 @@ def test_no_retry_wait_crosses_the_run_deadline(
     with deadline.run_deadline(30), pytest.raises(httpx.HTTPStatusError):
         api.search_tracks("a")
     assert no_sleep == []
+
+
+def _paced_client(
+    tidal: Tidal, monkeypatch: pytest.MonkeyPatch
+) -> tuple[TidalAPI, list[float], list[float]]:
+    """A client paced at 0.5s on a clock that moves only when it sleeps or a
+    test moves it: ``(api, clock, waits)``."""
+    clock = [100.0]
+    waits: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(tidal_mod.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(tidal_mod.time, "sleep", sleep)
+    tidal.route(
+        "GET",
+        "/searchResults",
+        httpx.Response(200, json={"data": []}),
+        httpx.Response(200, json={"data": []}),
+    )
+    api = tidal.api(min_interval=0.5)
+    api._app_token = tidal_mod._Token("t", float("inf"))
+    return api, clock, waits
+
+
+def test_requests_are_paced_by_the_minimum_interval(
+    tidal: Tidal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api, clock, waits = _paced_client(tidal, monkeypatch)
+    api.search_tracks("a")  # the first request: nothing to wait for
+    clock[0] += 0.1
+    api.search_tracks("b")  # 0.1s later: waits the other 0.4s
+    assert waits == [pytest.approx(0.4)]
+
+
+def test_a_request_after_the_interval_does_not_wait(
+    tidal: Tidal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api, clock, waits = _paced_client(tidal, monkeypatch)
+    api.search_tracks("a")
+    clock[0] += 1.0
+    api.search_tracks("b")
+    assert waits == []
+
+
+def test_the_client_is_paced_by_default() -> None:
+    api = TidalAPI("client-id", "client-secret")
+    assert api._min_interval == tidal_mod.TIDAL_MIN_REQUEST_INTERVAL_SECONDS > 0
 
 
 @pytest.mark.parametrize(
