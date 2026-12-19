@@ -25,7 +25,7 @@ jobs:
       id-token: write
       packages: write
       statuses: write
-    uses: mini-app-polis/.github/.github/workflows/pipeline.yml@v3
+    uses: mini-app-polis/.github/.github/workflows/pipeline.yml@v4
     with:
       profile: python-library
       # The unit stage runs tests/unit alone (pyproject's testpaths lists
@@ -68,7 +68,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: mini-app-polis/.github/.github/actions/pypi-publish@v3
+      - uses: mini-app-polis/.github/.github/actions/pypi-publish@v4
         with:
           artifact-name: ${{ needs.pipeline.outputs.artifact-name }}
           artifact-digest: ${{ needs.pipeline.outputs.artifact-digest }}
@@ -81,7 +81,7 @@ jobs:
     needs: [pipeline, publish]
     permissions:
       contents: read
-    uses: mini-app-polis/.github/.github/workflows/commons-update.yml@v3
+    uses: mini-app-polis/.github/.github/workflows/commons-update.yml@v4
     with:
       package: miniapppolis-common-utils
       version: ${{ needs.pipeline.outputs.version }}
