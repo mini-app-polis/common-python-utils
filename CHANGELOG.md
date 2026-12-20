@@ -1,3 +1,10 @@
+# [9.29.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.28.0...v9.29.0) (2026-12-20)
+
+
+### Features
+
+* **venues:** resolve venue and event names through the API's alias list ([797cbad](https://github.com/mini-app-polis/common-python-utils/commit/797cbadda7b068ccad38e339759fa1704500f4a9))
+
 # [9.28.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.27.1...v9.28.0) (2026-12-20)
 
 
