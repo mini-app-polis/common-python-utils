@@ -1078,6 +1078,38 @@ def test_set_publishing_posts_only_the_fields_sent(
     assert ENDPOINTS_BY_NAME["record_set_publishing"].scope == "catalog.sets.write"
 
 
+def test_set_publishing_posts_and_reads_back_where_the_set_was_played(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    set_id = uuid.uuid4()
+    place = {
+        "location": "Hyatt Regency Dulles",
+        "city": "Herndon",
+        "region": "VA",
+        "country": "US",
+        "time_zone": "America/New_York",
+        "event_type": "convention",
+    }
+    client, calls = _client(
+        monkeypatch,
+        {
+            "data": {
+                "id": str(set_id),
+                "set_date": "2026-11-21",
+                "year": 2026,
+                "venue": "DCSX",
+                **place,
+            },
+            "meta": _META,
+        },
+    )
+
+    out = client.record_set_publishing(set_id, SetPublishing(**place))
+
+    assert calls[0][2] == place
+    assert out.model_dump(include=set(place)) == place
+
+
 def test_set_publishing_refuses_unknown_fields() -> None:
     with pytest.raises(ValidationError):
         SetPublishing.model_validate({"tidal_playlist_id": "x"})

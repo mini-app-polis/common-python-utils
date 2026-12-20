@@ -202,7 +202,7 @@ def test_lists_the_ingested_set_by_source_file(api: LedgerClient) -> None:
 def test_records_where_the_ingested_set_is_published(
     api: LedgerClient, unserved: dict[str, str]
 ) -> None:
-    """music-history-cog records each set's playlist, start time and
+    """music-history-cog records each set's playlist, start time, place and
     SwingStation link; only the fields sent change."""
     if "record_set_publishing" in unserved:
         pytest.skip(unserved["record_set_publishing"])
@@ -217,12 +217,20 @@ def test_records_where_the_ingested_set_is_published(
         ),
     )
     after = api.record_set_publishing(
-        fixture.id, SetPublishing(start_time=dt.time(20, 0))
+        fixture.id,
+        SetPublishing(
+            start_time=dt.time(20, 0),
+            city="Saint Paul",
+            region="MN",
+            country="US",
+            time_zone="America/Chicago",
+        ),
     )
 
     assert after.id == fixture.id
     assert after.spotify_playlist_id == FIXTURE
     assert after.start_time == dt.time(20, 0)
+    assert (after.city, after.time_zone) == ("Saint Paul", "America/Chicago")
 
 
 def test_swingstation_stats_are_stored_and_read_back(
