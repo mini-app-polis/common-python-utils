@@ -62,6 +62,21 @@ def test_the_best_match_gives_city_region_and_country() -> None:
     assert call["headers"] == {"X-Goog-FieldMask": FIELD_MASK}
 
 
+def test_the_time_zone_comes_with_the_address() -> None:
+    body = {
+        "places": [
+            {"addressComponents": DULLES, "timeZone": {"id": "America/New_York"}}
+        ]
+    }
+    assert PlacesFacade(_Session(_Response(body))).address("Hyatt") == PlaceAddress(
+        "Herndon", "VA", "US", "America/New_York"
+    )
+
+
+def test_the_field_mask_asks_for_the_time_zone() -> None:
+    assert FIELD_MASK.split(",") == ["places.addressComponents", "places.timeZone"]
+
+
 def test_no_match_is_none() -> None:
     assert PlacesFacade(_Session(_Response({}))).address("Nowhere") is None
 

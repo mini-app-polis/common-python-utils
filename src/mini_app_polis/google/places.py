@@ -4,20 +4,22 @@ A calendar event's location is often only a place's name ("Hyatt Regency
 Dulles"): Google Calendar keeps the name of a place picked from Maps, and its
 address is not part of the event. :class:`PlacesFacade` looks the name up
 with the Places API (New) text search and returns the city and country of
-the best match, as the service account (the API must be enabled, with
+the best match, and its time zone, as the service account (the API must be enabled, with
 billing, in the service account's project).
 
     from mini_app_polis.google import PlacesFacade
 
     place = PlacesFacade.from_env().address("Hyatt Regency Dulles")
-    # PlaceAddress(city="Herndon", region="VA", country="US")
+    # PlaceAddress(city="Herndon", region="VA", country="US",
+    #              time_zone="America/New_York")
 
-Only the address components are asked for, the one field this needs.
+Only the address components and the time zone are asked for: both are in the
+same billing tier (Text Search Pro), so the time zone costs nothing extra.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ._auth import AuthConfig, load_credentials
@@ -26,8 +28,8 @@ from ._auth import AuthConfig, load_credentials
 PLACES_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
 #: The scope the Places API takes from a service account.
 CLOUD_PLATFORM_SCOPE = "https://www.googleapis.com/auth/cloud-platform"
-#: The only field asked for: a place's address, by component.
-FIELD_MASK = "places.addressComponents"
+#: The fields asked for: a place's address, by component, and its time zone.
+FIELD_MASK = "places.addressComponents,places.timeZone"
 #: Seconds a lookup may take.
 TIMEOUT_SECONDS = 15.0
 
@@ -37,12 +39,13 @@ _CITY_TYPES = ("locality", "postal_town", "administrative_area_level_3")
 
 @dataclass(frozen=True)
 class PlaceAddress:
-    """A place's city, its state or region when it has one, and its country
-    (ISO 3166-1 alpha-2)."""
+    """A place's city, its state or region when it has one, its country
+    (ISO 3166-1 alpha-2), and its IANA time zone when Places gives one."""
 
     city: str
     region: str | None
     country: str
+    time_zone: str | None = None
 
 
 def _component(components: list[dict[str, Any]], kind: str) -> dict[str, Any] | None:
@@ -104,9 +107,9 @@ class PlacesFacade:
         return cls(AuthorizedSession(creds))
 
     def address(self, query: str) -> PlaceAddress | None:
-        """The address of the place that best matches ``query``, or None
-        when there is no match or it names no city. Raises on a failed
-        request."""
+        """The address and time zone of the place that best matches
+        ``query``, or None when there is no match or it names no city.
+        Raises on a failed request."""
         if not query or not query.strip():
             return None
         response = self._session.post(
@@ -119,4 +122,8 @@ class PlacesFacade:
         places = (response.json() or {}).get("places") or []
         if not places:
             return None
-        return address_from_components(places[0].get("addressComponents"))
+        found = address_from_components(places[0].get("addressComponents"))
+        if found is None:
+            return None
+        zone = (places[0].get("timeZone") or {}).get("id")
+        return replace(found, time_zone=str(zone)) if zone else found
