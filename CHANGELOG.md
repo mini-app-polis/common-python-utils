@@ -1,3 +1,10 @@
+## [9.27.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.27.0...v9.27.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** bump the minor-and-patch group with 6 updates ([1bd433e](https://github.com/mini-app-polis/common-python-utils/commit/1bd433e1515f3b3966cd44c279f59293c662c0d1))
+
 # [9.27.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.26.0...v9.27.0) (2026-12-18)
 
 
