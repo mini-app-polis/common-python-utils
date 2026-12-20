@@ -305,7 +305,10 @@ with billing, in the service account's project.
 from mini_app_polis.google import PlacesFacade
 
 place = PlacesFacade.from_env().address("Hyatt Regency Dulles")
-# PlaceAddress(city="Herndon", region="VA", country="US"), or None
+# PlaceAddress(city="Herndon", region="VA", country="US",
+#              time_zone="America/New_York"), or None
 ```
 
-Only `places.addressComponents` is asked for. A failed request raises.
+Only `places.addressComponents` and `places.timeZone` are asked for, both in
+the Text Search Pro tier. `time_zone` is None when Places gives none. A failed
+request raises.
