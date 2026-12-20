@@ -245,6 +245,16 @@ def test_swingstation_stats_are_stored_and_read_back(
     assert [s.song_id for s in latest.top_songs] == [FIXTURE]
 
 
+def test_lists_the_venue_aliases(api: LedgerClient, unserved: dict[str, str]) -> None:
+    """music-history-cog resolves venue and event names through the alias
+    list; the API seeds it (migration 137), so it is never empty."""
+    if "list_venue_aliases" in unserved:
+        pytest.skip(unserved["list_venue_aliases"])
+    aliases = api.list_venue_aliases()
+    assert aliases
+    assert all(a.alias.strip() and a.venue.strip() for a in aliases)
+
+
 def test_looks_up_the_ingested_track_in_the_catalog(api: LedgerClient) -> None:
     """deejay-cog asks where a file belongs; nothing is recorded by asking."""
     known = IngestTrack(play_order=1, title=FIXTURE, artist="Contract Suite")

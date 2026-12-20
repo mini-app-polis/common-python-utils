@@ -21,6 +21,7 @@ from .playlists import (
     detect_format,
     parse_playlist,
 )
+from .venues import VenueAliases, venue_key
 
 __all__ = [
     "MATCH_THRESHOLDS",
@@ -31,6 +32,7 @@ __all__ = [
     "PlaylistEntry",
     "PlaylistFormat",
     "UnreadableLine",
+    "VenueAliases",
     "build_ingest_tracks",
     "detect_format",
     "ingest_track",
@@ -38,4 +40,5 @@ __all__ = [
     "match_level",
     "normalize_for_matching",
     "parse_playlist",
+    "venue_key",
 ]

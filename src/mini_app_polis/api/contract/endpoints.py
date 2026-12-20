@@ -37,6 +37,7 @@ from .deejay import (
     SpotifyPlaylistsIngestResponse,
     TidalPlaylistsIngest,
     TidalPlaylistsIngestResponse,
+    VenueAlias,
 )
 from .evaluations import (
     PipelineEvaluationCreate,
@@ -639,6 +640,14 @@ ENDPOINTS: tuple[Endpoint, ...] = (
         path="/v1/sets",
         request=None,
         response=list[SetListItem],
+        scope=None,
+    ),
+    Endpoint(
+        name="list_venue_aliases",
+        method="GET",
+        path="/v1/venues/aliases",
+        request=None,
+        response=list[VenueAlias],
         scope=None,
     ),
     Endpoint(
