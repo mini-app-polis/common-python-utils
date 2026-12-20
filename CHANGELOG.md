@@ -1,3 +1,10 @@
+# [9.28.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.27.1...v9.28.0) (2026-12-20)
+
+
+### Features
+
+* **places:** return the place's time zone with its address ([a6fff9c](https://github.com/mini-app-polis/common-python-utils/commit/a6fff9c72979b8d6d4f600d918a72d43df8e0aaa))
+
 ## [9.27.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.27.0...v9.27.1) (2026-12-20)
 
 
