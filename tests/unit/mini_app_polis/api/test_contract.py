@@ -33,6 +33,7 @@ from mini_app_polis.api.contract import (
     TranscriptionClaimRelease,
     TranscriptionClaimReleased,
     TranscriptionRunRequest,
+    VenueAlias,
     WcsExtractionRawOutput,
     WcsSourceCreate,
 )
@@ -1098,6 +1099,19 @@ def test_swingstation_stats_post_and_read_back(
     assert calls[0][2] == {"totals": {"plays": 7, "followers": 2}}
     assert stored.captured_at.year == 2026
     assert ENDPOINTS_BY_NAME["get_swingstation_stats"].scope is None
+
+
+def test_venue_aliases_are_read_without_authentication(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    item = {"alias": "GNDC", "venue": "Grand National Dance Championship"}
+    client, calls = _client(monkeypatch, {"data": [item], "meta": _META})
+
+    out = client.list_venue_aliases()
+
+    assert calls[0][:2] == ("GET", "/v1/venues/aliases")
+    assert out == [VenueAlias(**item)]
+    assert ENDPOINTS_BY_NAME["list_venue_aliases"].scope is None
 
 
 def test_swingstation_stats_refuse_unknown_fields_and_negative_counts() -> None:

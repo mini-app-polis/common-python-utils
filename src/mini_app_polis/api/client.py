@@ -150,6 +150,7 @@ from .contract import (
     TranscriptionClaimReleased,
     TranscriptionRunAccepted,
     TranscriptionRunRequest,
+    VenueAlias,
     WcsSourceCreate,
     WcsSourceItem,
     WcsTranscriptCreate,
@@ -847,6 +848,12 @@ class KaianoApiClient:
                 path_params={"set_id": str(set_id)},
             ),
         )
+
+    def list_venue_aliases(self) -> list[VenueAlias]:
+        """``GET /v1/venues/aliases`` — every alias of a venue or event name
+        and the name it stands for. Resolve names with
+        :class:`mini_app_polis.music.VenueAliases`."""
+        return cast(list[VenueAlias], self._call("list_venue_aliases"))
 
     def ingest_swingstation_stats(
         self, payload: SwingStationStatsIngest

@@ -40,6 +40,7 @@ from .deejay import (
     TidalPlaylistIngest,
     TidalPlaylistsIngest,
     TidalPlaylistsIngestResponse,
+    VenueAlias,
 )
 from .endpoints import (
     ENDPOINTS,
@@ -429,6 +430,7 @@ __all__ = [
     "TidalPlaylistIngest",
     "TidalPlaylistsIngest",
     "TidalPlaylistsIngestResponse",
+    "VenueAlias",
     "TaskAgentResultMessage",
     "TaskCreateAccepted",
     "TaskCreateMessage",

@@ -287,3 +287,15 @@ class CatalogMatch(BaseModel):
         default="main",
         description="The library the entry belongs to: main, or fx for FX Music.",
     )
+
+
+class VenueAlias(BaseModel):
+    """One alias of a venue or event name, and the name it stands for
+    (``GET /v1/venues/aliases``). Resolve names with
+    :class:`mini_app_polis.music.VenueAliases`."""
+
+    alias: str = Field(..., description="A way the name is written, e.g. GNDC.")
+    venue: str = Field(
+        ...,
+        description="The name it stands for, e.g. Grand National Dance Championship.",
+    )
