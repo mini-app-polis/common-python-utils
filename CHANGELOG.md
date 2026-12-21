@@ -1,3 +1,9 @@
+## [9.31.2](https://github.com/mini-app-polis/common-python-utils/compare/v9.31.1...v9.31.2) (2026-12-21)
+
+### Bug Fixes
+
+* **discord:** log a send the caller keeps as held for later, not dropping ([fa99990](https://github.com/mini-app-polis/common-python-utils/commit/fa9999009a89ec1620b1e588905e5d3cf3a98cfd))
+
 ## [9.31.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.31.0...v9.31.1) (2026-12-21)
 
 ### Bug Fixes
