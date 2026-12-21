@@ -6,7 +6,9 @@ allows 60 requests an hour per key and 10 uploads per DJ a day; a replace
 does not count against the daily limit.
 
 Waits: a ``rate_limited`` answer carries ``retry_after_seconds``, and is
-retried after it unless the wait would cross the run deadline; a 503
+retried after it unless the wait is longer than ``MAX_RETRY_WAIT_SECONDS``
+or would cross the run deadline, so a long limit fails fast instead of
+using up a run other services share; a 503
 (``geocoder_unavailable``, ``spotify_busy``) is retried after a backoff. A
 ``daily_limit`` is never waited out: it raises
 :class:`SwingStationDailyLimit`, so a backfill stops for the day.
@@ -27,6 +29,10 @@ from mini_app_polis import logger as logger_mod
 from mini_app_polis.deadline import _ensure_time_left, _wait_crosses_deadline
 
 log = logger_mod.get_logger()
+
+#: The longest wait one retry sleeps. A longer one ends the retries, as a
+#: wait past the run deadline does.
+MAX_RETRY_WAIT_SECONDS: float = 60
 
 SWINGSTATION_API_URL = "https://www.swingstation.app/api/v1"
 
@@ -293,14 +299,14 @@ class SwingStationAPI:
             except httpx.TimeoutException as exc:
                 last_error = exc
                 wait = float(2**attempt)
-                if attempt < _MAX_ATTEMPTS and not _wait_crosses_deadline(wait):
+                if attempt < _MAX_ATTEMPTS and _may_wait(wait):
                     time.sleep(wait)
                     continue
                 raise
             wait_for = _retry_wait(response, attempt)
             if wait_for is None:
                 return response
-            if attempt < _MAX_ATTEMPTS and not _wait_crosses_deadline(wait_for):
+            if attempt < _MAX_ATTEMPTS and _may_wait(wait_for):
                 log.warning(
                     "SwingStation answered %d while %s (attempt %d/%d); waiting %.0fs",
                     response.status_code,
@@ -314,6 +320,11 @@ class SwingStationAPI:
             return response
         assert response is not None  # the loop returns or raises otherwise
         return response
+
+
+def _may_wait(wait: float) -> bool:
+    """Whether a retry may sleep ``wait`` seconds: short, and inside the deadline."""
+    return wait <= MAX_RETRY_WAIT_SECONDS and not _wait_crosses_deadline(wait)
 
 
 def _error_body(response: httpx.Response) -> dict[str, Any]:

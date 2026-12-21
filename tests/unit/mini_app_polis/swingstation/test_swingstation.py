@@ -234,6 +234,22 @@ def test_a_rate_limit_without_seconds_waits_a_minute(
     assert no_sleep == [60.0]
 
 
+def test_a_rate_limit_longer_than_the_cap_fails_fast(
+    station: Station, no_sleep: list[float]
+) -> None:
+    """60 requests an hour: a limit can ask for most of an hour."""
+    station.route(
+        "GET",
+        "/events",
+        _error(429, "rate_limited", retry_after_seconds=1800),
+        httpx.Response(200, json={"events": []}),
+    )
+    with pytest.raises(SwingStationError):
+        station.api().events()
+    assert no_sleep == []
+    assert len(station.requests) == 1
+
+
 def test_the_daily_limit_raises_with_its_retry_time(
     station: Station, no_sleep: list[float]
 ) -> None:

@@ -16,7 +16,9 @@ and is not retried, as Spotify's does. Every request is bounded by
 ``TIDAL_MIN_REQUEST_INTERVAL_SECONDS`` after the one before, so a run of
 reads and writes stays under TIDAL's rate limit rather than leaning on
 retries; 429s still honour ``Retry-After`` and 5xx and timeouts are retried,
-inside any run deadline (:mod:`mini_app_polis.deadline`).
+inside any run deadline (:mod:`mini_app_polis.deadline`). A wait longer than
+``MAX_RETRY_WAIT_SECONDS`` is not slept: the answer goes back to the caller
+at once, so one service's rate limit cannot use up a run that others share.
 """
 
 from __future__ import annotations
@@ -49,6 +51,10 @@ TIDAL_REQUEST_TIMEOUT_SECONDS: float = 10
 #: one client, retries included. TIDAL answers 429 to a few requests in
 #: quick succession; spacing them avoids that.
 TIDAL_MIN_REQUEST_INTERVAL_SECONDS: float = 0.5
+
+#: The longest wait one retry sleeps (``Retry-After`` or backoff). A longer
+#: one ends the retries, as a wait past the run deadline does.
+MAX_RETRY_WAIT_SECONDS: float = 60
 
 #: The country catalog searches and playlist reads use, unless
 #: ``TIDAL_COUNTRY_CODE`` says otherwise.
@@ -289,7 +295,7 @@ class TidalAPI:
                 except httpx.TimeoutException as exc:
                     last_error = exc
                     wait = _backoff_seconds(attempt)
-                    if attempt < _MAX_ATTEMPTS and not _wait_crosses_deadline(wait):
+                    if attempt < _MAX_ATTEMPTS and _may_wait(wait):
                         log.warning(
                             "TIDAL timeout while %s (attempt %d/%d)",
                             context,
@@ -305,7 +311,7 @@ class TidalAPI:
                         if response.status_code == 429
                         else _backoff_seconds(attempt)
                     )
-                    if attempt < _MAX_ATTEMPTS and not _wait_crosses_deadline(wait):
+                    if attempt < _MAX_ATTEMPTS and _may_wait(wait):
                         log.warning(
                             "TIDAL answered %d while %s (attempt %d/%d)",
                             response.status_code,
@@ -560,6 +566,11 @@ def _is_invalid_grant(response: httpx.Response) -> bool:
 
 def _backoff_seconds(attempt: int) -> float:
     return float(2**attempt)
+
+
+def _may_wait(wait: float) -> bool:
+    """Whether a retry may sleep ``wait`` seconds: short, and inside the deadline."""
+    return wait <= MAX_RETRY_WAIT_SECONDS and not _wait_crosses_deadline(wait)
 
 
 def _retry_after(response: httpx.Response) -> float:
