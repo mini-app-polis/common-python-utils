@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from time import time as _now
 
 import requests
 import spotipy
@@ -41,6 +42,57 @@ def _rate_limit_seconds(e: SpotifyException, default_seconds: int = 2) -> int:
 
 def _sleep_for_rate_limit(e: SpotifyException, default_seconds: int = 2) -> None:
     time.sleep(_rate_limit_seconds(e, default_seconds))
+
+
+#: The longest ``Retry-After`` a call waits out in place. Spotify answers a
+#: burst with a short wait, which a sleep gets past; an app ban answers with
+#: hours, which no sleep should hold a run for. Anything longer raises
+#: :class:`SpotifyRateLimited` at once, with or without a run deadline.
+MAX_RATE_LIMIT_WAIT_SECONDS = 60
+
+#: The statuses spotipy's own transport retries: its default without 429.
+#: Left to spotipy, a 429 is retried inside the request by sleeping on
+#: ``Retry-After``, however long — below :meth:`SpotifyAPI._call_with_retry`,
+#: so neither the run deadline nor the cap above ever saw it. A run then
+#: slept until its function timed out. Without 429 here, the 429 reaches
+#: the wrapper as a ``SpotifyException`` carrying the header.
+SPOTIFY_TRANSPORT_RETRY_CODES = (500, 502, 503, 504)
+
+#: Wall-clock time until which Spotify has refused this app (0 when it
+#: has not). Module state on purpose: a warm Lambda container keeps it
+#: between invocations, so the next run asks nothing of Spotify until the
+#: block is over instead of finding it again.
+_rate_limited_until: float = 0.0
+
+
+class SpotifyRateLimited(RuntimeError):
+    """Spotify refused the app for longer than a call will wait.
+
+    Raised instead of sleeping on a long ``Retry-After``, and raised again
+    without a request by every call made before :attr:`until`. Nothing will
+    work until then, so a caller should leave Spotify alone for the rest of
+    its run and report the block once.
+    """
+
+    def __init__(self, until: float, context: str) -> None:
+        self.until = until
+        self.retry_after_s = max(0, int(until - _now()))
+        super().__init__(
+            f"Spotify rate limit while {context}: refused for "
+            f"{self.retry_after_s} more second(s)"
+        )
+
+
+def rate_limited_until() -> float | None:
+    """When the current Spotify rate limit ends (epoch seconds), or None."""
+    return _rate_limited_until if _rate_limited_until > _now() else None
+
+
+def _record_rate_limit(wait_s: float) -> float:
+    """Note that Spotify refuses the app for ``wait_s`` seconds from now."""
+    global _rate_limited_until
+    _rate_limited_until = max(_rate_limited_until, _now() + wait_s)
+    return _rate_limited_until
 
 
 _spotify_api: SpotifyAPI | None = None
@@ -129,6 +181,7 @@ class SpotifyAPI:
                     requests_timeout=SPOTIFY_REQUEST_TIMEOUT_SECONDS,
                 ),
                 requests_timeout=SPOTIFY_REQUEST_TIMEOUT_SECONDS,
+                status_forcelist=SPOTIFY_TRANSPORT_RETRY_CODES,
             )
 
         return self._client
@@ -173,6 +226,7 @@ class SpotifyAPI:
                 return Spotify(
                     auth=token_info["access_token"],
                     requests_timeout=SPOTIFY_REQUEST_TIMEOUT_SECONDS,
+                    status_forcelist=SPOTIFY_TRANSPORT_RETRY_CODES,
                 )
 
             except SpotifyOauthError as e:
@@ -217,6 +271,12 @@ class SpotifyAPI:
     def _call_with_retry(self, fn, *, context: str, max_retries: int = 3):
         # Inside mini_app_polis.deadline.run_deadline: no attempt starts past
         # the deadline, and a wait that would cross it re-raises instead.
+        # A 429 it will not wait out (longer than MAX_RATE_LIMIT_WAIT_SECONDS,
+        # past the deadline, or out of attempts) is recorded and raised as
+        # SpotifyRateLimited; until it ends, no call reaches Spotify at all.
+        until = rate_limited_until()
+        if until is not None:
+            raise SpotifyRateLimited(until, context)
         last_error: Exception | None = None
         # Cleared on the way out: a caught exception left in a local closes a
         # cycle through this frame that keeps every caller's frame, and its
@@ -240,16 +300,26 @@ class SpotifyAPI:
                     raise
                 except SpotifyException as e:
                     last_error = e
-                    if (
-                        e.http_status == 429
-                        and attempt < max_retries
-                        and not _wait_crosses_deadline(_rate_limit_seconds(e))
-                    ):
-                        log.warning(
-                            f"Rate limited by Spotify API while {context}. Respecting Retry-After."
+                    if e.http_status == 429:
+                        wait_s = _rate_limit_seconds(e)
+                        if wait_s <= MAX_RATE_LIMIT_WAIT_SECONDS and not (
+                            _wait_crosses_deadline(wait_s)
+                        ):
+                            if attempt < max_retries:
+                                log.warning(
+                                    f"Rate limited by Spotify API while {context}. Respecting Retry-After."
+                                )
+                                _sleep_for_rate_limit(e)
+                                continue
+                            # Short waits, every attempt refused: the burst
+                            # outlasted the retries, not a ban to remember.
+                            raise
+                        until = _record_rate_limit(wait_s)
+                        log.error(
+                            f"Spotify refused the app while {context}: "
+                            f"Retry-After {wait_s}s — leaving Spotify alone until then"
                         )
-                        _sleep_for_rate_limit(e)
-                        continue
+                        raise SpotifyRateLimited(until, context) from e
                     if (
                         e.http_status != 429
                         and _is_retryable_spotify_exception(e)
@@ -277,6 +347,9 @@ class SpotifyAPI:
                 lambda: sp.search(q=query, type="track", limit=1),
                 context=f"searching track '{artist} - {title}'",
             )
+        except SpotifyRateLimited:
+            # "Could not search" must not read as "no such track".
+            raise
         except Exception as e:
             log.error(f"Unexpected error during Spotify search: {e}", exc_info=True)
             return None
@@ -323,6 +396,8 @@ class SpotifyAPI:
             playlist_id = playlist["id"]
             log.info(f"✅ Created Spotify playlist '{name}' (ID: {playlist_id})")
             return playlist_id
+        except SpotifyRateLimited:
+            raise
         except Exception as e:
             log.error(f"❌ Failed to create playlist '{name}': {e}")
             return None
@@ -466,6 +541,28 @@ class SpotifyAPI:
                 context=f"clearing playlist {playlist_id} (batch of {len(batch)})",
             )
         log.info(f"Cleared {len(uris)} tracks from playlist {playlist_id}")
+
+    def list_playlists(self) -> list[dict]:
+        """Every playlist on the account, as Spotify's raw dicts.
+
+        Pages ``current_user_playlists`` through :meth:`_call_with_retry`,
+        so a listing honours the run deadline and the rate-limit rules like
+        every other call. Raises when Spotify does.
+        """
+        sp = self.client
+        items: list[dict] = []
+        offset = 0
+        while True:
+            page = self._call_with_retry(
+                lambda offset=offset: sp.current_user_playlists(
+                    limit=50, offset=offset
+                ),
+                context="listing playlists",
+            )
+            items.extend(page.get("items") or [])
+            if not page.get("next"):
+                return items
+            offset += 50
 
     def find_playlist_by_name(self, name: str):
         """Find a user playlist by exact name: ``{"id", "data"}``, or None.

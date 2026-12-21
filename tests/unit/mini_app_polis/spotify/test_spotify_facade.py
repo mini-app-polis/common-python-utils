@@ -763,6 +763,7 @@ def test_client_uses_interactive_oauth_without_a_refresh_token(sp, monkeypatch):
     spotipy_mod.Spotify.assert_called_once_with(
         auth_manager="auth-manager",
         requests_timeout=mod.SPOTIFY_REQUEST_TIMEOUT_SECONDS,
+        status_forcelist=mod.SPOTIFY_TRANSPORT_RETRY_CODES,
     )
 
 
@@ -810,7 +811,11 @@ def test_token_refresh_bounds_oauth_and_web_api_requests(sp, monkeypatch):
     timeout = mod.SPOTIFY_REQUEST_TIMEOUT_SECONDS
     assert timeout > 0
     assert oauth.call_args.kwargs["requests_timeout"] == timeout
-    mod.Spotify.assert_called_once_with(auth="AT", requests_timeout=timeout)
+    mod.Spotify.assert_called_once_with(
+        auth="AT",
+        requests_timeout=timeout,
+        status_forcelist=mod.SPOTIFY_TRANSPORT_RETRY_CODES,
+    )
 
 
 def test_token_refresh_gives_up_after_three_attempts(sp, monkeypatch):
@@ -1181,19 +1186,23 @@ def test_call_with_retry_skips_a_read_timeout_backoff_past_the_deadline(
     assert sleeps == []
 
 
-def test_call_with_retry_does_not_wait_out_a_long_retry_after(sp, frozen_clock):
+def test_call_with_retry_does_not_wait_out_a_long_retry_after(
+    sp, frozen_clock, monkeypatch
+):
     from mini_app_polis.deadline import run_deadline
 
-    _, api, _, sleeps, _ = sp
+    mod, api, _, sleeps, _ = sp
     calls = []
 
     def fn():
         calls.append(1)
         raise _SpotifyError(429, {"Retry-After": "600"})
 
-    with run_deadline(60), pytest.raises(_SpotifyError) as exc:
+    monkeypatch.setattr(mod, "_rate_limited_until", 0.0)
+    with run_deadline(60), pytest.raises(mod.SpotifyRateLimited) as exc:
         api._call_with_retry(fn, context="t")
-    assert exc.value.http_status == 429
+    assert isinstance(exc.value.__cause__, _SpotifyError)
+    assert exc.value.__cause__.http_status == 429
     assert calls == [1]
     assert sleeps == []
 
