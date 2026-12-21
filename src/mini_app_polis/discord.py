@@ -350,12 +350,17 @@ def _drop(
     report: bool,
     status: int | None = None,
 ) -> SendOutcome:
-    """Log a send given up on for a rate limit; with ``report``, report the
-    episode once."""
+    """Log a send not made for a rate limit; with ``report``, report the
+    episode once.
+
+    ``report`` is false for a caller that keeps the message to send later
+    (the API's outbox), so the log says it was held rather than dropped.
+    """
+    what = "dropping" if report else "held for later"
     logger.warning(
         with_log_prefix(
             LOG_WARNING,
-            f"discord rate-limited; dropping ({context}) channel={channel}: {why}",
+            f"discord rate-limited; {what} ({context}) channel={channel}: {why}",
         )
     )
     if report and url not in _reported_drops:

@@ -664,14 +664,16 @@ def test_outcome_held_when_still_queued_at_the_deadline(
 def test_report_drop_false_keeps_a_held_send_out_of_sentry(
     channels, fake, clock, sentry, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A send its caller will queue is not a lost notification. The drop is
-    still logged, and the episode is left for the next reported drop."""
+    """A send its caller will queue is not a lost notification. It is logged
+    as held, not dropped, and the episode is left for the next reported drop."""
     fake.answer(RUNS_URL, httpx.Response(429, text=CLOUDFLARE_1015))
     with caplog.at_level("WARNING"):
         outcome = run(lambda: _outcome(report_drop=False))
     assert outcome.kind is discord.OutcomeKind.HELD
     assert sentry["messages"] == []
-    assert "dropping" in " ".join(r.getMessage() for r in caplog.records)
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert "held for later" in logged
+    assert "dropping" not in logged
 
     assert run(lambda: _send(discord.CHANNEL_RUNS)) is False
     assert len(sentry["messages"]) == 1
