@@ -1,3 +1,9 @@
+# [9.31.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.30.0...v9.31.0) (2026-12-21)
+
+### Features
+
+* **spotify:** raise SpotifyRateLimited instead of sleeping on a long Retry-After ([660f017](https://github.com/mini-app-polis/common-python-utils/commit/660f01756875d5433201ffdb9670e76dbd17e30d))
+
 # [9.30.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.29.0...v9.30.0) (2026-12-21)
 
 
