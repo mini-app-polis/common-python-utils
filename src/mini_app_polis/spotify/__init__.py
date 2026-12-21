@@ -1,3 +1,13 @@
-from .spotify import SpotifyAPI, SpotifyTokenExpired
+from .spotify import (
+    SpotifyAPI,
+    SpotifyRateLimited,
+    SpotifyTokenExpired,
+    rate_limited_until,
+)
 
-__all__ = ["SpotifyAPI", "SpotifyTokenExpired"]
+__all__ = [
+    "SpotifyAPI",
+    "SpotifyRateLimited",
+    "SpotifyTokenExpired",
+    "rate_limited_until",
+]
