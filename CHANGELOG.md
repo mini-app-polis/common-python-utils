@@ -1,3 +1,10 @@
+# [9.30.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.29.0...v9.30.0) (2026-12-21)
+
+
+### Features
+
+* **contract:** sets carry where they were played: location, city, region, country, time zone and event type ([1feae32](https://github.com/mini-app-polis/common-python-utils/commit/1feae32e23c46e031cc126f24bc5808a5a901789))
+
 # [9.29.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.28.0...v9.29.0) (2026-12-20)
 
 
