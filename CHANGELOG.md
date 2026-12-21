@@ -1,3 +1,10 @@
+## [9.31.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.31.0...v9.31.1) (2026-12-21)
+
+### Bug Fixes
+
+* **spotify,tidal,swingstation:** cap a retry wait at 10s so one service's limit fails fast ([5b6cd5a](https://github.com/mini-app-polis/common-python-utils/commit/5b6cd5a686ed25a98d0b4394a2063788fae32504))
+* **tidal,swingstation:** fail fast on a retry wait longer than 60s instead of sleeping the run ([b300d48](https://github.com/mini-app-polis/common-python-utils/commit/b300d48284dc2189d40cb05e47d80f8824661335))
+
 # [9.31.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.30.0...v9.31.0) (2026-12-21)
 
 ### Features
