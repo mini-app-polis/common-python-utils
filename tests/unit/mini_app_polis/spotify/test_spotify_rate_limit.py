@@ -1,10 +1,10 @@
 """A Spotify rate limit longer than a call will wait is raised, not slept on.
 
-spotipy's transport used to retry a 429 inside the request, sleeping on
-``Retry-After`` however long — below ``_call_with_retry``, so a run slept
-until its function timed out. These pin the three halves of the fix: the
-transport leaves 429 alone, a long wait raises ``SpotifyRateLimited``, and
-until it ends no call reaches Spotify.
+Left to spotipy's defaults, its transport retries a 429 inside the request
+by sleeping on ``Retry-After`` however long, below ``_call_with_retry``.
+These pin the three parts that prevent that: the transport leaves 429
+alone, a long wait raises ``SpotifyRateLimited``, and until it ends no
+call reaches Spotify.
 """
 
 import importlib
