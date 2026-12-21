@@ -54,7 +54,7 @@ TIDAL_MIN_REQUEST_INTERVAL_SECONDS: float = 0.5
 
 #: The longest wait one retry sleeps (``Retry-After`` or backoff). A longer
 #: one ends the retries, as a wait past the run deadline does.
-MAX_RETRY_WAIT_SECONDS: float = 60
+MAX_RETRY_WAIT_SECONDS: float = 10
 
 #: The country catalog searches and playlist reads use, unless
 #: ``TIDAL_COUNTRY_CODE`` says otherwise.

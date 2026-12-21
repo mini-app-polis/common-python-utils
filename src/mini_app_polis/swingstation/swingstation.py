@@ -32,7 +32,7 @@ log = logger_mod.get_logger()
 
 #: The longest wait one retry sleeps. A longer one ends the retries, as a
 #: wait past the run deadline does.
-MAX_RETRY_WAIT_SECONDS: float = 60
+MAX_RETRY_WAIT_SECONDS: float = 10
 
 SWINGSTATION_API_URL = "https://www.swingstation.app/api/v1"
 

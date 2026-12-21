@@ -48,7 +48,7 @@ def _sleep_for_rate_limit(e: SpotifyException, default_seconds: int = 2) -> None
 #: burst with a short wait, which a sleep gets past; an app ban answers with
 #: hours, which no sleep should hold a run for. Anything longer raises
 #: :class:`SpotifyRateLimited` at once, with or without a run deadline.
-MAX_RATE_LIMIT_WAIT_SECONDS = 60
+MAX_RATE_LIMIT_WAIT_SECONDS = 10
 
 #: The statuses spotipy's own transport retries: its default without 429.
 #: Left to spotipy, a 429 is retried inside the request by sleeping on

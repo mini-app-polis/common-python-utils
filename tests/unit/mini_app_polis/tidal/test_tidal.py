@@ -519,11 +519,11 @@ def test_a_retry_after_at_the_cap_is_still_slept(
     tidal.route(
         "GET",
         "/searchResults",
-        httpx.Response(429, headers={"Retry-After": "60"}),
+        httpx.Response(429, headers={"Retry-After": "10"}),
         httpx.Response(200, json={"data": []}),
     )
     assert tidal.api().search_tracks("a") == []
-    assert no_sleep == [60.0]
+    assert no_sleep == [10.0]
 
 
 def _paced_client(

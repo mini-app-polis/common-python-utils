@@ -204,7 +204,7 @@ def test_rate_limited_waits_its_seconds_then_retries(
     station.route(
         "GET",
         "/stats",
-        _error(429, "rate_limited", retry_after_seconds=42),
+        _error(429, "rate_limited", retry_after_seconds=8),
         httpx.Response(200, json={"totals": {"plays": 3}}),
     )
 
@@ -213,7 +213,7 @@ def test_rate_limited_waits_its_seconds_then_retries(
     )
 
     assert stats == {"totals": {"plays": 3}}
-    assert no_sleep == [42.0]
+    assert no_sleep == [8.0]
     assert dict(station.requests[-1].url.params) == {
         "from": "2026-12-01",
         "to": "2026-12-15",
@@ -221,17 +221,20 @@ def test_rate_limited_waits_its_seconds_then_retries(
     }
 
 
-def test_a_rate_limit_without_seconds_waits_a_minute(
+def test_a_rate_limit_without_seconds_is_not_waited_out(
     station: Station, no_sleep: list[float]
 ) -> None:
+    """No wait given is taken as a long one: past the cap, so it fails fast."""
     station.route(
         "GET",
         "/events",
         httpx.Response(429, json={"error": {"code": "rate_limited"}}),
         httpx.Response(200, json={"events": []}),
     )
-    assert station.api().events() == []
-    assert no_sleep == [60.0]
+    with pytest.raises(SwingStationError):
+        station.api().events()
+    assert no_sleep == []
+    assert len(station.requests) == 1
 
 
 def test_a_rate_limit_longer_than_the_cap_fails_fast(
