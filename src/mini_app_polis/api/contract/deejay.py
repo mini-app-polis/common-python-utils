@@ -206,10 +206,29 @@ class SetListItem(BaseModel):
     swingstation_url: str | None = Field(
         default=None, description="The set's page on SwingStation, once published."
     )
+    location: str | None = Field(
+        default=None,
+        description="Where the set was played, as its calendar event gives it.",
+    )
+    city: str | None = Field(default=None, description="The venue's city.")
+    region: str | None = Field(
+        default=None, description="The venue's state or region, when it has one."
+    )
+    country: str | None = Field(
+        default=None, description="The venue's country (ISO 3166-1 alpha-2)."
+    )
+    time_zone: str | None = Field(
+        default=None, description="The venue's IANA time zone."
+    )
+    event_type: str | None = Field(
+        default=None,
+        description="What the set was played at: 'convention' or 'local event'.",
+    )
 
 
 class SetPublishing(BaseModel):
-    """Where a set has been published, as music-history-cog records it.
+    """Where a set has been published, and where and when it was played, as
+    music-history-cog records it.
 
     Every field is optional, and only the fields sent are changed: a call
     that records the SwingStation link leaves the playlist alone.
@@ -229,6 +248,24 @@ class SetPublishing(BaseModel):
     )
     swingstation_url: str | None = Field(
         default=None, description="The set's page on SwingStation."
+    )
+    location: str | None = Field(
+        default=None,
+        description="Where the set was played, as its calendar event gives it.",
+    )
+    city: str | None = Field(default=None, description="The venue's city.")
+    region: str | None = Field(
+        default=None, description="The venue's state or region, when it has one."
+    )
+    country: str | None = Field(
+        default=None, description="The venue's country (ISO 3166-1 alpha-2)."
+    )
+    time_zone: str | None = Field(
+        default=None, description="The venue's IANA time zone."
+    )
+    event_type: str | None = Field(
+        default=None,
+        description="What the set was played at: 'convention' or 'local event'.",
     )
 
     model_config = ConfigDict(extra="forbid")
