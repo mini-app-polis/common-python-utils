@@ -498,6 +498,34 @@ def test_no_retry_wait_crosses_the_run_deadline(
     assert no_sleep == []
 
 
+def test_a_retry_after_longer_than_the_cap_is_not_slept(
+    tidal: Tidal, no_sleep: list[float]
+) -> None:
+    """No run deadline at all, and still no long sleep."""
+    tidal.route(
+        "GET",
+        "/searchResults",
+        httpx.Response(429, headers={"Retry-After": "600"}),
+    )
+    with pytest.raises(httpx.HTTPStatusError):
+        tidal.api().search_tracks("a")
+    assert no_sleep == []
+    assert len(tidal.calls("GET", "/searchResults")) == 1
+
+
+def test_a_retry_after_at_the_cap_is_still_slept(
+    tidal: Tidal, no_sleep: list[float]
+) -> None:
+    tidal.route(
+        "GET",
+        "/searchResults",
+        httpx.Response(429, headers={"Retry-After": "10"}),
+        httpx.Response(200, json={"data": []}),
+    )
+    assert tidal.api().search_tracks("a") == []
+    assert no_sleep == [10.0]
+
+
 def _paced_client(
     tidal: Tidal, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[TidalAPI, list[float], list[float]]:

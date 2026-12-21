@@ -128,7 +128,7 @@ def test_a_wait_past_the_run_deadline_raises_rate_limited(mod, monkeypatch):
     monkeypatch.setattr(mod, "_wait_crosses_deadline", lambda _s: True)
 
     def fn():
-        raise _rate_limit(mod, 30)
+        raise _rate_limit(mod, 5)  # under the cap: only the deadline refuses it
 
     with pytest.raises(mod.SpotifyRateLimited):
         mod.SpotifyAPI()._call_with_retry(fn, context="x")
