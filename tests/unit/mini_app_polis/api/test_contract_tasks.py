@@ -112,6 +112,13 @@ def test_a_minted_report_names_the_request_and_its_task() -> None:
         TaskRequestMinted.model_validate({"external_id": "discord.1"})
 
 
+def test_a_task_with_no_id_yet_is_reported_without_one() -> None:
+    reported = TaskRequestMinted(external_id="discord.1", task_gid="123")
+    assert reported.task_id is None
+    with pytest.raises(ValidationError):  # none is not the same as blank
+        TaskRequestMinted(external_id="discord.1", task_id="", task_gid="123")
+
+
 def test_a_request_record_keeps_the_draft_as_sent() -> None:
     record = TaskRequestRecord.model_validate(
         {

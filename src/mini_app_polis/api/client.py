@@ -1032,7 +1032,8 @@ class KaianoApiClient:
         """``POST /v1/tasks/requests/minted`` — the id minted for a request.
 
         Written to every recorded request with the payload's ``external_id``.
-        Sending it again changes nothing.
+        Sending it again changes nothing. A payload with no ``task_id`` says
+        the task exists and has no id yet.
         """
         return cast(TaskRequestMintedResult, self._call("record_task_minted", payload))
 
