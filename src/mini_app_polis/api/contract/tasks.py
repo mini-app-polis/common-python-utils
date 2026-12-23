@@ -49,6 +49,10 @@ from .task_ids import is_minted_id
 #: ``discord`` is a task the owner typed with ``/task`` in his Discord
 #: server: its key is ``discord.<interaction id>``, so a retried command
 #: files nothing new. The text goes in as typed, for refining to structure.
+#:
+#: ``codebase-review`` is one scheduled review of existing code, a repository
+#: or the whole ecosystem: a single task holding all its results, for a
+#: working session to go through. Its key names the review.
 TaskSource = Literal[
     "voicenote",
     "github-issue",
@@ -56,6 +60,7 @@ TaskSource = Literal[
     "infra-apply",
     "manual",
     "discord",
+    "codebase-review",
 ]
 
 #: A task's size, as the board's template writes it.
