@@ -1,3 +1,9 @@
+# [9.34.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.33.0...v9.34.0) (2026-12-23)
+
+### Features
+
+* **contract:** a filed task can be reported before it has an id ([974ea79](https://github.com/mini-app-polis/common-python-utils/commit/974ea79a39c7f1ec2d569e6a6972f74f6dd08893))
+
 # [9.33.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.32.0...v9.33.0) (2026-12-23)
 
 ### Features
