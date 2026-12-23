@@ -136,6 +136,16 @@ class NoopCacheHandler(CacheHandler):
 #: Spotify caps both a playlist-items page and a remove request at 100.
 _TRIM_PAGE_SIZE = 100
 
+#: Spotify takes at most this many tracks in one add or remove.
+ITEMS_PER_REQUEST = 100
+
+#: What :meth:`SpotifyAPI.get_playlist` asks for: a listing's fields, without
+#: the tracks themselves.
+_PLAYLIST_FIELDS = (
+    "id,name,description,uri,type,external_urls,public,collaborative,"
+    "snapshot_id,tracks.total,owner(id,display_name)"
+)
+
 #: Per-request HTTP timeout (seconds) for every Spotify call this module makes:
 #: Web API requests and the OAuth token-refresh POST. spotipy's OAuth managers
 #: default to no timeout, so a stalled token refresh could hang a run forever;
@@ -409,10 +419,25 @@ class SpotifyAPI:
             context=f"updating the description of playlist {playlist_id}",
         )
 
+    def get_playlist(self, playlist_id: str) -> dict:
+        """One playlist as Spotify holds it now, in the raw shape
+        :meth:`list_playlists` gives. Raises if Spotify does."""
+        sp = self.client
+        return dict(
+            self._call_with_retry(
+                lambda: sp.playlist(playlist_id, fields=_PLAYLIST_FIELDS),
+                context=f"reading playlist {playlist_id}",
+            )
+        )
+
     def add_tracks_to_specific_playlist(
         self, playlist_id: str, uris: list[str], allowDuplicates: bool = False
     ) -> None:
-        """Add track URIs to a playlist with optional duplicate preservation."""
+        """Add track URIs to a playlist with optional duplicate preservation.
+
+        In order, in batches Spotify accepts. Raises when Spotify does, so a
+        failure on a later batch leaves the earlier ones added.
+        """
         if not playlist_id:
             raise ValueError("Missing playlist_id parameter.")
         if not uris:
@@ -464,10 +489,14 @@ class SpotifyAPI:
             )
             return
 
-        self._call_with_retry(
-            lambda: sp.playlist_add_items(playlist_id, uris_to_add),
-            context=f"adding {len(uris_to_add)} tracks to playlist {playlist_id}",
-        )
+        # Spotify refuses a request for more than its limit whole, so a long
+        # list sent at once would add nothing.
+        for start in range(0, len(uris_to_add), ITEMS_PER_REQUEST):
+            batch = uris_to_add[start : start + ITEMS_PER_REQUEST]
+            self._call_with_retry(
+                lambda batch=batch: sp.playlist_add_items(playlist_id, batch),
+                context=f"adding {len(batch)} tracks to playlist {playlist_id}",
+            )
         log.info(f"Added {len(uris_to_add)} track(s) to playlist {playlist_id}.")
 
     def get_playlist_tracks(self, playlist_id: str) -> list[str]:
@@ -517,7 +546,7 @@ class SpotifyAPI:
     def clear_playlist(self, playlist_id: str) -> None:
         """Remove all tracks from a playlist, leaving it empty.
 
-        Reads the current tracks, then removes them in batches of 100. A
+        Reads the current tracks, then removes them in batches. A
         playlist that is already empty is left alone.
 
         Raises when Spotify does, rather than logging and returning: a
@@ -531,8 +560,8 @@ class SpotifyAPI:
             return
 
         sp = self.client
-        for i in range(0, len(uris), 100):
-            batch = uris[i : i + 100]
+        for i in range(0, len(uris), ITEMS_PER_REQUEST):
+            batch = uris[i : i + ITEMS_PER_REQUEST]
             self._call_with_retry(
                 lambda batch=batch: sp.playlist_remove_all_occurrences_of_items(
                     playlist_id, batch

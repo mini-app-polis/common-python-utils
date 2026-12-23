@@ -958,6 +958,39 @@ def test_add_tracks_skips_tracks_already_in_any_page_of_the_playlist(sp):
     client.playlist_add_items.assert_called_once_with("pl", ["u2", "u4"])
 
 
+def test_add_tracks_sends_a_long_list_in_batches_spotify_accepts(sp):
+    _, api, client, _, _ = sp
+    client.playlist_items.return_value = {"items": [], "next": None}
+    uris = [f"u{n}" for n in range(118)]
+
+    api.add_tracks_to_specific_playlist("pl", uris)
+
+    assert [c.args for c in client.playlist_add_items.call_args_list] == [
+        ("pl", uris[:100]),
+        ("pl", uris[100:]),
+    ]
+
+
+def test_add_tracks_raises_when_a_later_batch_fails(sp):
+    _, api, client, _, _ = sp
+    client.playlist_items.return_value = {"items": [], "next": None}
+    client.playlist_add_items.side_effect = [None, RuntimeError("refused")]
+
+    with pytest.raises(RuntimeError):
+        api.add_tracks_to_specific_playlist("pl", [f"u{n}" for n in range(101)])
+
+
+def test_get_playlist_asks_for_a_listings_fields_without_the_tracks(sp):
+    _, api, client, _, _ = sp
+    client.playlist.return_value = {"id": "pl", "tracks": {"total": 3}}
+
+    assert api.get_playlist("pl") == {"id": "pl", "tracks": {"total": 3}}
+
+    fields = client.playlist.call_args.kwargs["fields"]
+    assert "description" in fields and "snapshot_id" in fields
+    assert "items" not in fields
+
+
 def test_add_tracks_makes_no_add_call_when_all_are_present(sp):
     _, api, client, _, _ = sp
     client.playlist_items.return_value = {

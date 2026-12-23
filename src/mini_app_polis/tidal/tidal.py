@@ -97,6 +97,8 @@ class TidalTrack:
     version: str | None
     duration_seconds: float | None
     isrc: str | None
+    #: The names of the artists it is credited to, in TIDAL's order.
+    artists: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -108,6 +110,7 @@ class TidalPlaylist:
     public: bool = True
     tracks_total: int = 0
     last_modified_at: dt.datetime | None = None
+    description: str = ""
 
     @property
     def url(self) -> str:
@@ -379,7 +382,7 @@ class TidalAPI:
         older form, the query as the path's resource id, is refused as an
         invalid resource ID. The tracks are the search result's ``tracks``
         relationship, in TIDAL's order, with their attributes in
-        ``included``.
+        ``included``, and the artists each is credited to beside them.
         """
         if not query.strip():
             return []
@@ -391,17 +394,22 @@ class TidalAPI:
             params={
                 "filter[query]": query.strip(),
                 "countryCode": self.country_code,
-                "include": "tracks",
+                "include": "tracks,tracks.artists",
             },
         )
-        included = {
-            item["id"]: item.get("attributes") or {}
-            for item in document.get("included") or []
-            if item.get("type") == "tracks"
-        }
+        included: dict[str, dict[str, Any]] = {}
+        artist_names: dict[str, str] = {}
+        for item in document.get("included") or []:
+            if item.get("type") == "tracks":
+                included[str(item["id"])] = item
+            elif item.get("type") == "artists":
+                name = str((item.get("attributes") or {}).get("name") or "")
+                artist_names[str(item["id"])] = name
         tracks: list[TidalTrack] = []
         for ref in _search_track_refs(document.get("data")):
-            attributes = included.get(ref.get("id"), {})
+            item = included.get(str(ref.get("id")), {})
+            attributes = item.get("attributes") or {}
+            credited = (item.get("relationships") or {}).get("artists") or {}
             tracks.append(
                 TidalTrack(
                     id=str(ref["id"]),
@@ -409,6 +417,11 @@ class TidalAPI:
                     version=attributes.get("version") or None,
                     duration_seconds=duration_seconds(attributes.get("duration")),
                     isrc=attributes.get("isrc") or None,
+                    artists=tuple(
+                        name
+                        for artist in credited.get("data") or []
+                        if (name := artist_names.get(str(artist.get("id")), ""))
+                    ),
                 )
             )
         return tracks
@@ -435,6 +448,33 @@ class TidalAPI:
         )
         return str(document["data"]["id"])
 
+    def update_playlist_description(self, playlist_id: str, description: str) -> None:
+        """Set a playlist's description. Raises if TIDAL refuses."""
+        self._api(
+            "PATCH",
+            f"/playlists/{playlist_id}",
+            user=True,
+            context="updating the description of a TIDAL playlist",
+            body={
+                "data": {
+                    "id": playlist_id,
+                    "type": "playlists",
+                    "attributes": {"description": description},
+                }
+            },
+        )
+
+    def get_playlist(self, playlist_id: str) -> TidalPlaylist:
+        """One of the owner's playlists, as TIDAL holds it now."""
+        document = self._api(
+            "GET",
+            f"/playlists/{playlist_id}",
+            user=True,
+            context="reading a TIDAL playlist",
+            params={"countryCode": self.country_code},
+        )
+        return _playlist(document["data"])
+
     def user_id(self) -> str:
         """The TIDAL user id of the account the refresh token signs in as."""
         document = self._api(
@@ -451,17 +491,7 @@ class TidalAPI:
             context="listing the owner's TIDAL playlists",
             params={"filter[owners.id]": "me", "countryCode": self.country_code},
         ):
-            for item in page.get("data") or []:
-                attributes = item.get("attributes") or {}
-                playlists.append(
-                    TidalPlaylist(
-                        id=str(item["id"]),
-                        name=str(attributes.get("name") or ""),
-                        public=attributes.get("accessType", "PUBLIC") == "PUBLIC",
-                        tracks_total=int(attributes.get("numberOfItems") or 0),
-                        last_modified_at=_timestamp(attributes.get("lastModifiedAt")),
-                    )
-                )
+            playlists.extend(_playlist(item) for item in page.get("data") or [])
         return playlists
 
     def find_playlist_by_name(self, name: str) -> TidalPlaylist | None:
@@ -537,6 +567,19 @@ class TidalAPI:
                     ]
                 },
             )
+
+
+def _playlist(item: dict[str, Any]) -> TidalPlaylist:
+    """A playlist from the resource TIDAL answers with."""
+    attributes = item.get("attributes") or {}
+    return TidalPlaylist(
+        id=str(item["id"]),
+        name=str(attributes.get("name") or ""),
+        public=attributes.get("accessType", "PUBLIC") == "PUBLIC",
+        tracks_total=int(attributes.get("numberOfItems") or 0),
+        last_modified_at=_timestamp(attributes.get("lastModifiedAt")),
+        description=str(attributes.get("description") or ""),
+    )
 
 
 def _timestamp(value: Any) -> dt.datetime | None:
