@@ -1,3 +1,9 @@
+# [9.32.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.31.2...v9.32.0) (2026-12-23)
+
+### Features
+
+* **contract:** codebase-review is a task source ([2f5cf5e](https://github.com/mini-app-polis/common-python-utils/commit/2f5cf5ef7884e243c9b6d1ae52d76d378dc40d10))
+
 ## [9.31.2](https://github.com/mini-app-polis/common-python-utils/compare/v9.31.1...v9.31.2) (2026-12-21)
 
 ### Bug Fixes
