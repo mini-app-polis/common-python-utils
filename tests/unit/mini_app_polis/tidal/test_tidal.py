@@ -157,6 +157,21 @@ def test_search_uses_an_app_token_and_reads_the_included_tracks(tidal: Tidal) ->
                             "duration": "PT2M58S",
                             "isrc": "USABC1234567",
                         },
+                        "relationships": {
+                            "artists": {
+                                "data": [
+                                    {"id": "a2", "type": "artists"},
+                                    {"id": "gone", "type": "artists"},
+                                    {"id": "a1", "type": "artists"},
+                                ]
+                            }
+                        },
+                    },
+                    {"id": "a1", "type": "artists", "attributes": {"name": "Guest"}},
+                    {
+                        "id": "a2",
+                        "type": "artists",
+                        "attributes": {"name": "Cara Smith"},
                     },
                     {
                         "id": "12",
@@ -169,14 +184,21 @@ def test_search_uses_an_app_token_and_reads_the_included_tracks(tidal: Tidal) ->
     )
     tracks = tidal.api().search_tracks(" Cara Smith Song ")
     assert tracks == [
-        TidalTrack("11", "Song", "Radio Edit", 178.0, "USABC1234567"),
+        TidalTrack(
+            "11",
+            "Song",
+            "Radio Edit",
+            178.0,
+            "USABC1234567",
+            artists=("Cara Smith", "Guest"),
+        ),
         TidalTrack("12", "Song (Live)", None, None, None),
     ]
     (search,) = tidal.calls("GET", "/searchResults")
     assert (
         search.url.params["filter[query]"] == "Cara Smith Song"
         and search.url.params["countryCode"] == "US"
-        and search.url.params["include"] == "tracks"
+        and search.url.params["include"] == "tracks,tracks.artists"
     )
     assert search.headers["Authorization"] == "Bearer client_credentials-token"
     assert tidal.token_forms == [
@@ -617,6 +639,7 @@ def test_owned_playlists_carry_what_a_snapshot_records(tidal: Tidal) -> None:
                             "name": "2026-12-12 Social",
                             "accessType": "PUBLIC",
                             "numberOfItems": 42,
+                            "description": "Set from the night",
                             "lastModifiedAt": "2026-12-12T23:00:00Z",
                         },
                     },
@@ -645,6 +668,7 @@ def test_owned_playlists_carry_what_a_snapshot_records(tidal: Tidal) -> None:
         public=True,
         tracks_total=42,
         last_modified_at=dt.datetime(2026, 12, 12, 23, 0, tzinfo=dt.UTC),
+        description="Set from the night",
     )
     assert first.url == "https://tidal.com/playlist/p1"
     assert (second.public, second.tracks_total, second.last_modified_at) == (
@@ -653,6 +677,50 @@ def test_owned_playlists_carry_what_a_snapshot_records(tidal: Tidal) -> None:
         None,
     )
     assert third == TidalPlaylist("p3", "")
+
+
+def test_get_playlist_reads_one_as_a_listing_gives_it(tidal: Tidal) -> None:
+    tidal.route(
+        "GET",
+        "/playlists/p1",
+        httpx.Response(
+            200,
+            json={
+                "data": {
+                    "id": "p1",
+                    "attributes": {
+                        "name": "Social",
+                        "description": "d",
+                        "numberOfItems": 3,
+                    },
+                }
+            },
+        ),
+    )
+    assert tidal.api(refresh_token="r").get_playlist("p1") == TidalPlaylist(
+        "p1", "Social", tracks_total=3, description="d"
+    )
+
+
+def test_update_playlist_description_changes_only_the_description(tidal: Tidal) -> None:
+    tidal.route("PATCH", "/playlists/p1", httpx.Response(200))
+
+    tidal.api(refresh_token="r").update_playlist_description("p1", "New")
+
+    (patch,) = tidal.calls("PATCH", "/playlists/p1")
+    assert _json(patch) == {
+        "data": {
+            "id": "p1",
+            "type": "playlists",
+            "attributes": {"description": "New"},
+        }
+    }
+
+
+def test_update_playlist_description_raises_when_tidal_refuses(tidal: Tidal) -> None:
+    tidal.route("PATCH", "/playlists/p1", httpx.Response(403))
+    with pytest.raises(httpx.HTTPStatusError):
+        tidal.api(refresh_token="r").update_playlist_description("p1", "New")
 
 
 def test_owned_playlists_need_the_owners_token(tidal: Tidal) -> None:
