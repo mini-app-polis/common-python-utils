@@ -224,7 +224,7 @@ def test_rate_limited_waits_its_seconds_then_retries(
 def test_a_rate_limit_without_seconds_is_not_waited_out(
     station: Station, no_sleep: list[float]
 ) -> None:
-    """No wait given is taken as a long one: past the cap, so it fails fast."""
+    """No usable ``retry_after_seconds``: not retried, and nothing slept."""
     station.route(
         "GET",
         "/events",

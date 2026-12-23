@@ -347,7 +347,7 @@ def _retry_wait(response: httpx.Response, attempt: int) -> float | None:
     try:
         return max(float((error.get("details") or {})["retry_after_seconds"]), 1.0)
     except (KeyError, TypeError, ValueError):
-        return 60.0
+        return None  # no usable retry_after_seconds: not retried
 
 
 def _error(response: httpx.Response) -> SwingStationError:

@@ -51,11 +51,10 @@ def _sleep_for_rate_limit(e: SpotifyException, default_seconds: int = 2) -> None
 MAX_RATE_LIMIT_WAIT_SECONDS = 10
 
 #: The statuses spotipy's own transport retries: its default without 429.
-#: Left to spotipy, a 429 is retried inside the request by sleeping on
-#: ``Retry-After``, however long — below :meth:`SpotifyAPI._call_with_retry`,
-#: so neither the run deadline nor the cap above ever saw it. A run then
-#: slept until its function timed out. Without 429 here, the 429 reaches
-#: the wrapper as a ``SpotifyException`` carrying the header.
+#: A 429 retried by the transport sleeps on ``Retry-After``, however long,
+#: below :meth:`SpotifyAPI._call_with_retry`, so neither the run deadline
+#: nor the cap above would apply. Without 429 here, the 429 reaches the
+#: wrapper as a ``SpotifyException`` carrying the header.
 SPOTIFY_TRANSPORT_RETRY_CODES = (500, 502, 503, 504)
 
 #: Wall-clock time until which Spotify has refused this app (0 when it
@@ -607,13 +606,11 @@ class SpotifyAPI:
         that relied on the env var keep working; pass it to trim any other
         playlist.
 
-        Removal is by position, and repeats until the playlist is genuinely
-        within the limit. Both matter once a playlist has drifted well past
-        it. A single pass read the true total but sliced one page of items,
-        so it removed at most a page's worth however far over the playlist
-        was — it could hold a playlist steady but never dig one out. And
-        removing by URI took every other copy of a repeated track with it,
-        including recent ones.
+        Removal is by position, and repeats until the playlist is within
+        the limit. Both matter once a playlist is well past it: one pass
+        slices a single page of items, so it removes at most a page's worth,
+        and removing by URI would take every other copy of a repeated
+        track with it, including recent ones.
         """
         target = playlist_id or config.SPOTIFY_PLAYLIST_ID
         if not target:
