@@ -1,3 +1,9 @@
+# [9.33.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.32.0...v9.33.0) (2026-12-23)
+
+### Features
+
+* **playlists:** add songs to Spotify in batches it accepts, read TIDAL artists and playlist descriptions ([db90ea4](https://github.com/mini-app-polis/common-python-utils/commit/db90ea4739d72ae3a213e45c4577e74eebb4b299))
+
 # [9.32.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.31.2...v9.32.0) (2026-12-23)
 
 ### Features
