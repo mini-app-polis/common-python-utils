@@ -71,6 +71,14 @@ def test_a_discord_command_is_a_minted_source() -> None:
     assert "discord" not in GIVEN_ID_SOURCES
 
 
+def test_a_codebase_review_is_a_minted_source() -> None:
+    request = TaskCreateRequest.model_validate(
+        _request(source="codebase-review", external_id="codebase-review.infra.7")
+    )
+    assert request.source == "codebase-review"
+    assert "codebase-review" not in GIVEN_ID_SOURCES
+
+
 def test_a_discord_key_carries_its_source() -> None:
     with pytest.raises(ValidationError, match="must start with discord."):
         TaskCreateRequest.model_validate(
