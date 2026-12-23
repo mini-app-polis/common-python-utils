@@ -109,11 +109,7 @@ def test_trim_playlist_to_limit_removes_old_tracks(monkeypatch):
 
 
 def test_trim_playlist_keeps_going_until_it_is_actually_under_the_limit(monkeypatch):
-    """One pass could only ever remove a single page's worth.
-
-    A playlist left untrimmed for months sits thousands of tracks over the
-    limit; a single-pass trim could hold it steady but never dig it out.
-    """
+    """A pass removes at most a page's worth, so a far-over playlist takes several."""
     mod = _install_stubs(monkeypatch, uris=[f"uri:{i}" for i in range(450)])
     api = mod.SpotifyAPI.from_env()
 
@@ -127,7 +123,7 @@ def test_trim_playlist_keeps_going_until_it_is_actually_under_the_limit(monkeypa
 
 
 def test_trim_playlist_removes_by_position_not_by_uri(monkeypatch):
-    """Removing by URI took every other copy of a repeated track with it."""
+    """Removing by URI would take every other copy of a repeated track with it."""
     mod = _install_stubs(monkeypatch, uris=["uri:dup", "uri:a", "uri:b", "uri:dup"])
     api = mod.SpotifyAPI.from_env()
 
