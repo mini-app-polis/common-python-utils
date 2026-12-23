@@ -235,13 +235,20 @@ class TaskRequestMinted(BaseModel):
     """The task manager's word that a request's task exists, and its id.
 
     Sent after the task is created, and again when a retried request finds
-    the task already made, so it is safe to send twice.
+    the task already made, so it is safe to send twice. A task created with
+    no id yet, because nothing says which repository it is for, is sent
+    without one, and again once refining has given it one.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     external_id: str = Field(..., min_length=1, max_length=256)
-    task_id: str = Field(..., min_length=1, max_length=120)
+    task_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="The task's id; none while it is still to be refined.",
+    )
     task_gid: str = Field(..., min_length=1, max_length=64)
 
 
