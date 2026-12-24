@@ -14,6 +14,9 @@ from pydantic import BaseModel, ValidationError
 from mini_app_polis.api import KaianoApiClient
 from mini_app_polis.api.contract import (
     ENDPOINTS_BY_NAME,
+    CompromisedEntry,
+    ReportedEntry,
+    ReportedEntryAnswer,
     RotationEvent,
     RotationEventCreate,
     RotationIncident,
@@ -22,6 +25,7 @@ from mini_app_polis.api.contract import (
     RotationIncidentEntryStatus,
     RotationIncidentRegistration,
     RotationIncidentRequest,
+    RotationIncidentSwitchedOff,
     RotationIncidentTaskRequested,
     RotationRequest,
     RotationRequestAccepted,
@@ -79,6 +83,8 @@ def test_the_routes_and_their_scopes() -> None:
             "start_rotation_incident",
             "register_rotation_incident",
             "mark_rotation_incident_task_requested",
+            "mark_rotation_incident_switched_off",
+            "list_compromised",
             "get_rotation_incident",
         )
         for e in [ENDPOINTS_BY_NAME[name]]
@@ -112,7 +118,19 @@ def test_the_routes_and_their_scopes() -> None:
             "POST",
             "/v1/secrets/rotation-incidents",
             RotationIncidentRequest,
-            "secrets.rotations.create",
+            "secrets.rotation-incidents.report",
+        ),
+        "mark_rotation_incident_switched_off": (
+            "POST",
+            "/v1/secrets/rotation-incidents/{incident_id}/switched-off",
+            RotationIncidentSwitchedOff,
+            "secrets.rotation-incidents.write",
+        ),
+        "list_compromised": (
+            "GET",
+            "/v1/secrets/compromised",
+            None,
+            "secrets.rotation-incidents.read",
         ),
         "register_rotation_incident": (
             "POST",
@@ -567,6 +585,138 @@ def test_incident_reads_tolerate_fields_a_newer_api_adds() -> None:
     assert accepted.accepted is True
 
 
+# ── Reporting named secrets ───────────────────────────────────────────────
+
+_BREVO = {"name": "BREVO_API_KEY", "config": "prd"}
+
+
+def _report(**overrides: Any) -> dict[str, Any]:
+    return {
+        "mode": "compromised",
+        "reported": [_BREVO],
+        "reason": "exposed in Sentry",
+        **overrides,
+    }
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        _report(reason=None),
+        _report(reason=""),
+        _report(reason="   "),
+        _report(reason="x" * 301),
+        _report(reported=None),
+        _report(reported=[]),
+        _report(reported=[_BREVO, _BREVO]),
+        _report(reported=[{**_BREVO, "config": "stg"}]),
+        _report(reported=[{**_BREVO, "value": "x"}]),
+        _report(reported=[{"name": f"KEY_{n}", "config": "prd"} for n in range(51)]),
+        _report(incident_id=_INCIDENT),
+    ],
+)
+def test_a_report_out_of_shape_is_refused(body: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        RotationIncidentRequest.model_validate(body)
+
+
+def test_a_secret_in_both_configs_is_reported_once_for_each() -> None:
+    request = RotationIncidentRequest.model_validate(
+        _report(reported=[_BREVO, {**_BREVO, "config": "dev"}])
+    )
+    assert request.reported is not None
+    assert [e.config for e in request.reported] == ["prd", "dev"]
+
+
+def test_reporting_posts_the_names_and_says_which_incident_has_each(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    accepted = {
+        "message_id": "",
+        "incident_id": _INCIDENT,
+        "started_at": _MINTED.isoformat(),
+        "queued": False,
+        "reported": [{**_BREVO, "incident_id": _INCIDENT, "already_reported": True}],
+    }
+    client, calls = _client(monkeypatch, {"data": accepted, "meta": _META})
+
+    out = client.start_rotation_incident(
+        RotationIncidentRequest.model_validate(_report())
+    )
+
+    assert calls == [("POST", "/v1/secrets/rotation-incidents", _report())]
+    assert out.queued is False
+    assert out.reported is not None
+    assert (out.reported[0].incident_id, out.reported[0].already_reported) == (
+        _INCIDENT,
+        True,
+    )
+
+
+def test_an_answer_from_before_reports_was_queued_and_reports_nothing() -> None:
+    out = RotationIncidentAccepted.model_validate(
+        {
+            "message_id": "m-1",
+            "incident_id": _INCIDENT,
+            "started_at": _MINTED.isoformat(),
+        }
+    )
+    assert (out.queued, out.reported) == (True, None)
+    incident = RotationIncident.model_validate(_incident(entries=[_status()]))
+    assert incident.reason is None
+    assert incident.entries[0].switched_off_at is None
+
+
+def _compromised(**overrides: Any) -> dict[str, Any]:
+    return {
+        **_BREVO,
+        "incident_id": _INCIDENT,
+        "reported_at": _MINTED.isoformat(),
+        "reason": "exposed in Sentry",
+        "state": "task-opened",
+        "switched_off_at": _MINTED.isoformat(),
+        "switched_off_check": "refused",
+        **overrides,
+    }
+
+
+def test_switching_off_posts_the_entry_and_what_was_seen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, calls = _client(monkeypatch, {"data": _compromised(), "meta": _META})
+
+    out = client.mark_rotation_incident_switched_off(
+        _INCIDENT,
+        RotationIncidentSwitchedOff(
+            name="BREVO_API_KEY", config="prd", check="refused"
+        ),
+    )
+
+    assert calls == [
+        (
+            "POST",
+            f"/v1/secrets/rotation-incidents/{_INCIDENT}/switched-off",
+            {**_BREVO, "check": "refused"},
+        )
+    ]
+    assert (out.state, out.switched_off_check) == ("task-opened", "refused")
+
+
+@pytest.mark.parametrize("check", ["live", "timeout", "failed", None])
+def test_only_a_refusal_or_a_persons_word_is_switched_off(check: Any) -> None:
+    with pytest.raises(ValidationError):
+        RotationIncidentSwitchedOff.model_validate({**_BREVO, "check": check})
+
+
+def test_listing_what_is_compromised(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, calls = _client(
+        monkeypatch, {"data": [_compromised(later="x")], "meta": _META}
+    )
+    out = client.list_compromised()
+    assert calls == [("GET", "/v1/secrets/compromised", None)]
+    assert [(e.name, e.reason) for e in out] == [("BREVO_API_KEY", "exposed in Sentry")]
+
+
 # ── Secret changes ────────────────────────────────────────────────────────
 
 
@@ -654,10 +804,11 @@ def test_a_request_does_not_say_who_asked() -> None:
 # fixed choice, a timestamp, or bounded, and all but the listed free-text ones
 # are held to a pattern that the shapes of the fleet's secrets do not fit.
 #
-# What it does not: the free-text fields (a failure reason, a queue message
-# id) are bounded, not shaped, so a careless rotator could still write a value
-# into one; a secret that happens to look like an environment variable name
-# or a hyphenated machine name would pass those patterns; four characters of
+# What it does not: the free-text fields (a failure reason, a report's reason,
+# a queue message id) are bounded, not shaped, so a careless rotator could
+# still write a value into one; a secret that happens to look like an
+# environment variable name or a hyphenated machine name would pass those
+# patterns; four characters of
 # a value could pass as an AWS key id's last four; and response models must
 # tolerate fields a newer API adds, so they are not checked for extras. The
 # rotator not handling values at all is what keeps them out; this keeps the
@@ -678,6 +829,8 @@ _REQUEST_MODELS = [
     RotationIncidentEntry,
     RotationIncidentRegistration,
     RotationIncidentTaskRequested,
+    RotationIncidentSwitchedOff,
+    ReportedEntry,
 ]
 
 #: A valid body for each request model.
@@ -688,10 +841,16 @@ _REQUEST_BODIES: dict[type[BaseModel], dict[str, Any]] = {
     RotationIncidentEntry: _entry(),
     RotationIncidentRegistration: {"entries": [_entry()]},
     RotationIncidentTaskRequested: {"name": "TICK_SECRET", "config": "prd"},
+    RotationIncidentSwitchedOff: {
+        "name": "TICK_SECRET",
+        "config": "prd",
+        "check": "refused",
+    },
+    ReportedEntry: {"name": "TICK_SECRET", "config": "prd"},
 }
 
 #: Lists, each of a model in this contract, which is checked in its own right.
-_NESTED = {"entries", "outstanding"}
+_NESTED = {"entries", "outstanding", "reported"}
 
 _VALUE_LIKE = re.compile(
     r"value|secret|token|key|password|passwd|credential|private|cipher", re.I
@@ -701,7 +860,7 @@ _VALUE_LIKE = re.compile(
 _NAMED_LIKE_A_VALUE = {"aws_key_last4"}  # four characters of a public key id
 
 #: Strings bounded but not shaped, and their bound.
-_FREE_TEXT = {"verification_reason": 500, "message_id": 100}
+_FREE_TEXT = {"verification_reason": 500, "message_id": 100, "reason": 300}
 
 #: Strings whose pattern fixes their length.
 _FIXED_LENGTH = {"aws_key_last4", "id", "incident_id"}
@@ -731,6 +890,9 @@ def _properties(model: type[BaseModel]) -> dict[str, dict[str, Any]]:
 
 def test_the_models_checked_are_every_model_in_the_contract() -> None:
     assert set(_MODELS) == {
+        CompromisedEntry,
+        ReportedEntry,
+        ReportedEntryAnswer,
         RotationEvent,
         RotationEventCreate,
         RotationIncident,
@@ -739,6 +901,7 @@ def test_the_models_checked_are_every_model_in_the_contract() -> None:
         RotationIncidentEntryStatus,
         RotationIncidentRegistration,
         RotationIncidentRequest,
+        RotationIncidentSwitchedOff,
         RotationIncidentTaskRequested,
         RotationRequest,
         RotationRequestAccepted,
@@ -800,6 +963,8 @@ def test_a_secret_shaped_string_fits_no_patterned_field(value: str) -> None:
         RotationIncidentEntry.model_validate(_entry(name=value))
     with pytest.raises(ValidationError):
         RotationIncidentRequest(mode="compromised", incident_id=value)
+    with pytest.raises(ValidationError):
+        ReportedEntry(name=value, config="prd")
 
 
 @pytest.mark.parametrize("model", _REQUEST_MODELS, ids=lambda m: m.__name__)

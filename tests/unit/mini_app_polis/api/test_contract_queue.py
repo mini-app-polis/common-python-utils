@@ -274,6 +274,27 @@ def test_an_incident_round_trips_through_the_union() -> None:
     assert message.model_dump(mode="json") == body
 
 
+def test_an_incident_over_named_secrets_carries_them_and_one_over_all_does_not() -> (
+    None
+):
+    reported = [{"name": "BREVO_API_KEY", "config": "prd"}]
+    body = {
+        "type": "rotation.incident",
+        "version": 1,
+        "payload": {"incident_id": _INCIDENT, "reported": reported},
+    }
+    message = ADAPTER.validate_python(body)
+    assert isinstance(message, RotationIncidentMessage)
+    assert message.model_dump(mode="json") == body
+    # An empty list is refused rather than read as every secret.
+    with pytest.raises(ValidationError):
+        ADAPTER.validate_python(
+            {**body, "payload": {"incident_id": _INCIDENT, "reported": []}}
+        )
+    every = RotationIncidentMessage(payload={"incident_id": _INCIDENT})
+    assert every.model_dump(mode="json")["payload"] == {"incident_id": _INCIDENT}
+
+
 def test_an_incident_parses_through_parse_message() -> None:
     body = json.dumps(
         {

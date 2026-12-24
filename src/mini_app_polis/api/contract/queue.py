@@ -31,7 +31,13 @@ from pydantic import (
 
 from .agent_runs import AgentRun
 from .refinings import RefiningJobRequest, RefiningProposal
-from .secret_rotations import _INCIDENT_ID, RotationConfig, RotationRequest
+from .secret_rotations import (
+    _INCIDENT_ID,
+    REPORTED_MAX,
+    ReportedEntry,
+    RotationConfig,
+    RotationRequest,
+)
 from .tasks import TaskCreateRequest, TaskUpdateRequest
 from .wcs_wiki import WcsWikiJob
 
@@ -266,11 +272,26 @@ class RotationSweepMessage(QueueMessage[RotationSweepPayload]):
 
 
 class RotationIncidentPayload(BaseModel):
-    """An incident to expand: every inventory secret, compromised."""
+    """An incident to expand: every inventory secret, compromised, or only
+    the ``reported`` ones when the incident names them."""
 
     model_config = ConfigDict(extra="forbid")
 
     incident_id: str = Field(..., pattern=_INCIDENT_ID)
+    #: The secrets the incident covers, and no others. None: every secret.
+    #: Left out of the serialized form when unset, so a rotator on a release
+    #: from before named incidents (which forbids the field) reads an
+    #: incident over every secret, and refuses one that names some.
+    reported: list[ReportedEntry] | None = Field(
+        default=None, min_length=1, max_length=REPORTED_MAX
+    )
+
+    @model_serializer(mode="wrap")
+    def _omit_none_reported(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and data.get("reported") is None:
+            data.pop("reported", None)
+        return data
 
 
 class RotationIncidentMessage(QueueMessage[RotationIncidentPayload]):

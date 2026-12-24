@@ -159,6 +159,12 @@ NOT_EXERCISED: dict[str, str] = {
     "mark_rotation_incident_task_requested": (
         "the contract-suite machine holds no secrets.rotation-incidents scope"
     ),
+    "mark_rotation_incident_switched_off": (
+        "the contract-suite machine holds no secrets.rotation-incidents scope"
+    ),
+    "list_compromised": (
+        "the contract-suite machine holds no secrets.rotation-incidents scope"
+    ),
     "get_rotation_incident": (
         "the contract-suite machine holds no secrets.rotation-incidents scope"
     ),

@@ -72,6 +72,7 @@ from .contract import (
     CatalogFillUpResult,
     CatalogLookupRequest,
     CatalogMatch,
+    CompromisedEntry,
     DeejayRunAccepted,
     DeejayRunRequest,
     DuplicateReport,
@@ -126,6 +127,7 @@ from .contract import (
     RotationIncidentEntryStatus,
     RotationIncidentRegistration,
     RotationIncidentRequest,
+    RotationIncidentSwitchedOff,
     RotationIncidentTaskRequested,
     RotationRequest,
     RotationRequestAccepted,
@@ -1315,11 +1317,14 @@ class KaianoApiClient:
     def start_rotation_incident(
         self, payload: RotationIncidentRequest
     ) -> RotationIncidentAccepted:
-        """``POST /v1/secrets/rotation-incidents`` — rotate every secret now.
+        """``POST /v1/secrets/rotation-incidents`` — rotate secrets now: the
+        ones ``payload.reported`` names, or every one.
 
         Mints an incident, or resumes the one ``payload.incident_id`` names,
         and queues it for the rotator. The answer carries the incident id
-        every job, event and task of it will carry.
+        every job, event and task of it will carry. Reporting a secret that
+        is already reported and not rotated queues nothing for it; the
+        answer's ``reported`` names the incident it belongs to.
         """
         return cast(
             RotationIncidentAccepted, self._call("start_rotation_incident", payload)
@@ -1356,6 +1361,25 @@ class KaianoApiClient:
                 path_params={"incident_id": incident_id},
             ),
         )
+
+    def mark_rotation_incident_switched_off(
+        self, incident_id: str, payload: RotationIncidentSwitchedOff
+    ) -> CompromisedEntry:
+        """``POST /v1/secrets/rotation-incidents/{id}/switched-off`` — one
+        entry was switched off at its provider. It is still to be rotated."""
+        return cast(
+            CompromisedEntry,
+            self._call(
+                "mark_rotation_incident_switched_off",
+                payload,
+                path_params={"incident_id": incident_id},
+            ),
+        )
+
+    def list_compromised(self) -> list[CompromisedEntry]:
+        """``GET /v1/secrets/compromised`` — every reported secret not yet
+        rotated, across incidents, oldest report first."""
+        return cast(list[CompromisedEntry], self._call("list_compromised"))
 
     def get_rotation_incident(self, incident_id: str) -> RotationIncident:
         """``GET /v1/secrets/rotation-incidents/{id}`` — each entry's state,
