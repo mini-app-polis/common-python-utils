@@ -1,3 +1,13 @@
+# [9.35.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.34.1...v9.35.0) (2026-12-24)
+
+### Bug Fixes
+
+* **review:** address the review's findings on [#316](https://github.com/mini-app-polis/common-python-utils/issues/316) ([1c9f782](https://github.com/mini-app-polis/common-python-utils/commit/1c9f7825244df8077c0fb66f6fd5044ffbf2c489))
+
+### Features
+
+* **contract:** report named secrets as compromised, and record one switched off ([952d7a7](https://github.com/mini-app-polis/common-python-utils/commit/952d7a72689bbad16c248a77165b0d2b1e9f8e03))
+
 ## [9.34.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.34.0...v9.34.1) (2026-12-24)
 
 ### Bug Fixes
