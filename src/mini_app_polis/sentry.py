@@ -16,6 +16,11 @@ is off (ecosystem-standards CD-038).
 - No DSN anywhere else (local runs, tests, development): silent. That is
   normal there.
 
+No event carries the values of local variables, which the SDK sends with
+every stack frame: a key held in one would go to Sentry with any failure of
+the call that uses it. They are taken out of the event, not turned off, since
+the SDK's option for it has a different name in each major version.
+
 Production is read through :mod:`mini_app_polis.environment`, never a
 hand-rolled check, so this agrees with every other gate in the fleet.
 
@@ -38,6 +43,15 @@ __all__ = ["DEFAULT_DSN_VAR", "init_sentry"]
 #: The shared cogs project's DSN, under the name every cog reads. The APIs
 #: pass their own (``SENTRY_DSN_APIS``).
 DEFAULT_DSN_VAR = "SENTRY_DSN_COGS"
+
+
+def _without_variables(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str, Any]:
+    """``event`` with no frame's local variables."""
+    for kind in ("exception", "threads"):
+        for value in (event.get(kind) or {}).get("values") or ():
+            for frame in ((value or {}).get("stacktrace") or {}).get("frames") or ():
+                frame.pop("vars", None)
+    return event
 
 
 def init_sentry(
@@ -90,6 +104,7 @@ def init_sentry(
         "dsn": value,
         "environment": environment.value,
         "traces_sample_rate": traces_sample_rate,
+        "before_send": _without_variables,
     }
     if integrations:
         options["integrations"] = list(integrations)
