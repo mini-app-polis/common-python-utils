@@ -405,8 +405,9 @@ sentry_on = init_sentry(
 The environment label comes from `mini_app_polis.environment`, and the
 `service` tag tells events apart in a shared project. With no DSN in
 production it logs an ERROR naming the variable and the service starts
-anyway; outside production, no DSN is normal and it stays quiet. It never
-raises, and returns whether Sentry is on.
+anyway; outside production, no DSN is normal and it stays quiet. Events carry
+no local variables, so a key in one never reaches Sentry. It never raises, and
+returns whether Sentry is on.
 
 ### Discord
 

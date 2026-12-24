@@ -76,9 +76,32 @@ def test_starts_with_a_dsn_and_tags_the_service(
             "dsn": "https://key@sentry.example/1",
             "environment": "production",
             "traces_sample_rate": 0.0,
+            "before_send": sentry_module._without_variables,
         }
     ]
     assert sdk.scope.tags == {"service": "watcher-cog"}
+
+
+def test_no_event_carries_local_variables() -> None:
+    frame = {"function": "send", "lineno": 44, "vars": {"key": "'a-secret'"}}
+    event = {
+        "exception": {
+            "values": [
+                {"type": "ReadTimeout", "stacktrace": {"frames": [dict(frame)]}},
+                {"type": "NoStack", "stacktrace": None},
+            ]
+        },
+        "threads": {"values": [{"stacktrace": {"frames": [dict(frame)]}}]},
+    }
+
+    sent = sentry_module._without_variables(event, {})
+
+    assert "a-secret" not in repr(sent)
+    assert sent["exception"]["values"][0]["stacktrace"]["frames"] == [
+        {"function": "send", "lineno": 44}
+    ]
+    message = {"message": "no stack at all"}
+    assert sentry_module._without_variables(message, {}) == message
 
 
 def test_environment_label_follows_the_shared_resolution(
