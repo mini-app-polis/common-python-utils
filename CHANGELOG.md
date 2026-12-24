@@ -1,3 +1,9 @@
+## [9.34.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.34.0...v9.34.1) (2026-12-24)
+
+### Bug Fixes
+
+* **sentry:** never send local variables with an error ([63d986f](https://github.com/mini-app-polis/common-python-utils/commit/63d986f57b2a3ade58bad88a556e734ad6893ab9))
+
 # [9.34.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.33.0...v9.34.0) (2026-12-23)
 
 ### Features
