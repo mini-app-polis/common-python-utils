@@ -805,9 +805,10 @@ def test_a_request_does_not_say_who_asked() -> None:
 # are held to a pattern that the shapes of the fleet's secrets do not fit.
 #
 # What it does not: the free-text fields (a failure reason, a report's reason,
-# a queue message id) are bounded, not shaped, so a careless rotator could still write a value
-# into one; a secret that happens to look like an environment variable name
-# or a hyphenated machine name would pass those patterns; four characters of
+# a queue message id) are bounded, not shaped, so a careless rotator could
+# still write a value into one; a secret that happens to look like an
+# environment variable name or a hyphenated machine name would pass those
+# patterns; four characters of
 # a value could pass as an AWS key id's last four; and response models must
 # tolerate fields a newer API adds, so they are not checked for extras. The
 # rotator not handling values at all is what keeps them out; this keeps the
