@@ -95,6 +95,7 @@ from .runs import (
     TranscriptionRunRequest,
 )
 from .secret_rotations import (
+    CompromisedEntry,
     RotationEvent,
     RotationEventCreate,
     RotationIncident,
@@ -102,6 +103,7 @@ from .secret_rotations import (
     RotationIncidentEntryStatus,
     RotationIncidentRegistration,
     RotationIncidentRequest,
+    RotationIncidentSwitchedOff,
     RotationIncidentTaskRequested,
     RotationRequest,
     RotationRequestAccepted,
@@ -717,8 +719,9 @@ ENDPOINTS: tuple[Endpoint, ...] = (
         response=RotationRequestAccepted,
         scope="secrets.rotations.create",
     ),
-    # An incident: every secret rotated, compromised, under one id. Starting
-    # one shares request_rotation's scope; the rotator registers and marks
+    # An incident: secrets rotated, compromised, under one id. Reporting named
+    # ones has the scope below; one over every secret, and resuming one, need
+    # request_rotation's scope instead. The rotator registers and marks
     # entries and reads the incident with scopes of its own.
     Endpoint(
         name="start_rotation_incident",
@@ -726,7 +729,7 @@ ENDPOINTS: tuple[Endpoint, ...] = (
         path="/v1/secrets/rotation-incidents",
         request=RotationIncidentRequest,
         response=RotationIncidentAccepted,
-        scope="secrets.rotations.create",
+        scope="secrets.rotation-incidents.report",
     ),
     Endpoint(
         name="register_rotation_incident",
@@ -743,6 +746,22 @@ ENDPOINTS: tuple[Endpoint, ...] = (
         request=RotationIncidentTaskRequested,
         response=RotationIncidentEntryStatus,
         scope="secrets.rotation-incidents.write",
+    ),
+    Endpoint(
+        name="mark_rotation_incident_switched_off",
+        method="POST",
+        path="/v1/secrets/rotation-incidents/{incident_id}/switched-off",
+        request=RotationIncidentSwitchedOff,
+        response=CompromisedEntry,
+        scope="secrets.rotation-incidents.write",
+    ),
+    Endpoint(
+        name="list_compromised",
+        method="GET",
+        path="/v1/secrets/compromised",
+        request=None,
+        response=list[CompromisedEntry],
+        scope="secrets.rotation-incidents.read",
     ),
     Endpoint(
         name="get_rotation_incident",

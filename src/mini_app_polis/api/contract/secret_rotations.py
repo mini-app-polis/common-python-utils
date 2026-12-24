@@ -15,7 +15,9 @@ is due.
     POST /v1/secrets/rotation-incidents                       start or resume an incident
     POST /v1/secrets/rotation-incidents/{id}/entries          register its entries
     POST /v1/secrets/rotation-incidents/{id}/task-requested   mark an entry's task asked for
+    POST /v1/secrets/rotation-incidents/{id}/switched-off     mark an entry switched off
     GET  /v1/secrets/rotation-incidents/{id}                  each entry's state
+    GET  /v1/secrets/compromised                              reported and not yet rotated
 
 An incident is a compromised rotation of every secret in the inventory, in
 both configs, declared at once and tracked under one id. The API mints the
@@ -27,6 +29,16 @@ and task of the incident carries its id. An entry's state is derived from
 the rotation events minted after the incident started and from whether its
 task was asked for, in this precedence: ``rotated``, ``failed``,
 ``task-opened``, ``outstanding``.
+
+An incident may instead be a report of named secrets (``reported``), when one
+is known to have leaked and the rest have not. It covers those alone: the API
+refuses to register any other entry for it, so a rotator that does not know
+of named incidents can never turn one into a rotation of everything. A
+secret that is already reported and not yet rotated stays with the incident
+it has; reporting it again starts nothing.
+
+An entry can be switched off at its provider before it is replaced. That is
+recorded beside its state and never counts as rotated.
 
 An event is keyed on its secret, its config and when the new value was
 minted. Writing the same key again updates that event: the rotator writes it
@@ -128,6 +140,18 @@ RotationIncidentHandling = Literal["worker", "task"]
 #: ``outstanding``: none of those yet. When several hold, the first in that
 #: order is the state.
 RotationIncidentState = Literal["rotated", "failed", "task-opened", "outstanding"]
+
+#: What is known about a value switched off at its provider. ``refused``: the
+#: provider was seen to refuse it. ``unchecked``: a person switched it off and
+#: nothing proved it. A provider that did not answer is not a refusal.
+RotationSwitchOffCheck = Literal["refused", "unchecked"]
+
+#: The most secrets one report names. More than this is an incident over
+#: every secret.
+REPORTED_MAX = 50
+
+#: The longest reason a report gives.
+REASON_MAX_LENGTH = 300
 
 
 class _RotationEventFields(BaseModel):
@@ -246,13 +270,29 @@ class SecretChange(BaseModel):
     received_id: str = Field(..., max_length=36, pattern=_EVENT_ID)
 
 
-class RotationIncidentRequest(BaseModel):
-    """Start an incident: rotate every inventory secret, compromised, now.
+class ReportedEntry(BaseModel):
+    """One secret in one config, reported as compromised. Its name only."""
 
-    Without ``incident_id`` the API mints a new incident. With the id of one
-    it already holds, it queues that incident again, and the rotator skips
-    what is already done (resume). The person asking is the caller, so it
-    is not sent.
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1, max_length=128, pattern=_NAME)
+    config: RotationConfig
+
+
+def _reported_once(entries: list[ReportedEntry]) -> None:
+    keys = [(entry.name, entry.config) for entry in entries]
+    if len(keys) != len(set(keys)):
+        raise ValueError("an entry is reported once per name and config")
+
+
+class RotationIncidentRequest(BaseModel):
+    """Start an incident: rotate secrets, compromised, now.
+
+    With ``reported`` it covers those secrets alone, and ``reason`` says why.
+    Without, it covers every secret in the inventory. With the id of an
+    incident the API already holds, it queues that incident again as it was
+    declared, and the rotator skips what is already done (resume). The
+    person asking is the caller, so it is not sent.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -260,10 +300,48 @@ class RotationIncidentRequest(BaseModel):
     #: Always ``compromised``: an incident retires every old value at once.
     mode: Literal["compromised"]
     incident_id: str | None = Field(default=None, pattern=_INCIDENT_ID)
+    reported: list[ReportedEntry] | None = Field(
+        default=None, min_length=1, max_length=REPORTED_MAX
+    )
+    #: How the secrets are known to have leaked, in a sentence. Never a
+    #: value: it is shown on the board.
+    reason: str | None = Field(
+        default=None, min_length=1, max_length=REASON_MAX_LENGTH, pattern=r"\S"
+    )
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> RotationIncidentRequest:
+        if self.reported is None:
+            if self.reason is not None:
+                raise ValueError("a reason goes with the entries it reports")
+            return self
+        if self.incident_id is not None:
+            raise ValueError("an incident is resumed as it was declared")
+        if self.reason is None:
+            raise ValueError("a report says why")
+        _reported_once(self.reported)
+        return self
+
+
+class ReportedEntryAnswer(BaseModel):
+    """Which incident a reported secret belongs to. Tolerates fields a newer
+    API adds."""
+
+    name: str = Field(..., max_length=128, pattern=_NAME)
+    config: RotationConfig
+    incident_id: str = Field(..., pattern=_INCIDENT_ID)
+    #: True when an earlier report already covers it and it is not rotated.
+    already_reported: bool
 
 
 class RotationIncidentAccepted(BaseModel):
-    """The incident is on the rotator's queue."""
+    """The incident is on the rotator's queue.
+
+    For a report, ``reported`` says which incident each secret belongs to.
+    When every one of them was already reported, nothing is queued:
+    ``queued`` is false, ``message_id`` is empty and ``incident_id`` is the
+    oldest of those incidents.
+    """
 
     accepted: bool = True
     message_id: str = Field(..., max_length=100)
@@ -272,6 +350,11 @@ class RotationIncidentAccepted(BaseModel):
     started_at: datetime
     #: True when this request queued an incident the API already held.
     resumed: bool = False
+    #: False when there was nothing new to queue.
+    queued: bool = True
+    #: Each reported secret, in the order sent; None for an incident over
+    #: every secret, and for a resume.
+    reported: list[ReportedEntryAnswer] | None = None
 
 
 class RotationIncidentEntry(BaseModel):
@@ -313,6 +396,20 @@ class RotationIncidentTaskRequested(BaseModel):
     config: RotationConfig
 
 
+class RotationIncidentSwitchedOff(BaseModel):
+    """One entry of an incident was switched off at its provider.
+
+    Sent after a person switched it off. A value seen to still work, or a
+    provider that did not answer, is not sent.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1, max_length=128, pattern=_NAME)
+    config: RotationConfig
+    check: RotationSwitchOffCheck
+
+
 class RotationIncidentEntryStatus(BaseModel):
     """One registered entry and where it stands. Tolerates fields a newer
     API adds."""
@@ -323,6 +420,26 @@ class RotationIncidentEntryStatus(BaseModel):
     handling: RotationIncidentHandling
     task_requested: bool
     state: RotationIncidentState
+    #: When it was switched off at its provider; None while it is not known
+    #: to be. It says nothing about being rotated.
+    switched_off_at: datetime | None = None
+    switched_off_check: RotationSwitchOffCheck | None = None
+
+
+class CompromisedEntry(BaseModel):
+    """One secret an incident covers, and where it stands, whether or not the
+    rotator has registered it yet. Tolerates fields a newer API adds."""
+
+    name: str = Field(..., max_length=128, pattern=_NAME)
+    config: RotationConfig
+    incident_id: str = Field(..., pattern=_INCIDENT_ID)
+    #: When the incident was declared.
+    reported_at: datetime
+    #: Why it was reported; None for an incident over every secret.
+    reason: str | None = Field(default=None, max_length=REASON_MAX_LENGTH)
+    state: RotationIncidentState
+    switched_off_at: datetime | None = None
+    switched_off_check: RotationSwitchOffCheck | None = None
 
 
 class RotationIncident(BaseModel):
@@ -339,3 +456,5 @@ class RotationIncident(BaseModel):
     started_at: datetime
     entries: list[RotationIncidentEntryStatus]
     outstanding: list[RotationIncidentEntryStatus]
+    #: Why the secrets were reported; None when it covers every secret.
+    reason: str | None = Field(default=None, max_length=REASON_MAX_LENGTH)
