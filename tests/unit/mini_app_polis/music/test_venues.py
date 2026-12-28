@@ -47,6 +47,19 @@ def test_a_name_resolves_to_the_name_it_stands_for(name, resolved) -> None:
     assert ALIASES.resolve(name) == resolved
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "The Open World Swing Dance Championships",
+        "The Open World Swing Dance Championships Saturday",
+        "DC Swing eXperience Saturday",
+    ],
+)
+def test_a_full_name_an_alias_begins_is_not_expanded_again(name) -> None:
+    assert ALIASES.resolve(name) == name
+    assert ALIASES.same("The Open", "the open world swing dance championships")
+
+
 def test_the_longest_leading_alias_wins() -> None:
     aliases = VenueAliases([("The", "Nope"), ("The Open", "The Open World")])
     assert aliases.resolve("The Open Saturday") == "The Open World Saturday"
