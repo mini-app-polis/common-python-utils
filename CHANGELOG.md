@@ -1,3 +1,10 @@
+## [9.35.1](https://github.com/mini-app-polis/common-python-utils/compare/v9.35.0...v9.35.1) (2026-12-28)
+
+### Bug Fixes
+
+* **deps:** bump the dependencies group with 7 updates ([6dcc614](https://github.com/mini-app-polis/common-python-utils/commit/6dcc61450f29f12d863ec92da263e1e65ff8f91e))
+* **music:** stop expanding a venue name that is already the full name ([14a235d](https://github.com/mini-app-polis/common-python-utils/commit/14a235d36c6afebac4a04867bcec83470f80a202))
+
 # [9.35.0](https://github.com/mini-app-polis/common-python-utils/compare/v9.34.1...v9.35.0) (2026-12-24)
 
 ### Bug Fixes
