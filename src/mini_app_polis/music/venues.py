@@ -10,6 +10,9 @@ wherever it is asked.
 Names are compared by :func:`venue_key`, so case, spaces and punctuation
 never make two names differ. A name that begins with an alias and goes on
 ("DCSX Saturday", "NEDF Friday Night") keeps the rest after the full name.
+One that already begins with the full name is not expanded again, though an
+alias may begin it too ("The Open", of "The Open World Swing Dance
+Championships").
 """
 
 from __future__ import annotations
@@ -39,6 +42,8 @@ class VenueAliases:
             key = venue_key(alias)
             if key and venue.strip():
                 self._names[key] = venue.strip()
+        # Each full name stands for itself, unless it is an alias too.
+        self._full = {venue_key(venue): venue for venue in self._names.values()}
 
     @classmethod
     def from_items(cls, items: Iterable[Any]) -> VenueAliases:
@@ -52,19 +57,18 @@ class VenueAliases:
     def resolve(self, name: str) -> str:
         """The name ``name`` stands for, trimmed.
 
-        A whole name that is an alias gives its venue. Otherwise the longest
-        run of leading words that is an alias gives its venue, followed by
-        the words after it. A name no alias covers is returned as given.
+        A whole name that is an alias, or a full name, gives its venue.
+        Otherwise the longest run of leading words that is either gives its
+        venue, followed by the words after it. A name the list does not cover
+        is returned as given. Resolving a resolved name changes nothing.
         """
         given = (name or "").strip()
-        whole = self._names.get(venue_key(given))
-        if whole is not None:
-            return whole
         words = given.split()
-        for n in range(len(words) - 1, 0, -1):
-            venue = self._names.get(venue_key(" ".join(words[:n])))
+        for n in range(len(words), 0, -1):
+            key = venue_key(" ".join(words[:n]))
+            venue = self._names.get(key) or self._full.get(key)
             if venue is not None:
-                return f"{venue} {' '.join(words[n:])}"
+                return " ".join([venue, *words[n:]])
         return given
 
     def same(self, a: str, b: str) -> bool:
